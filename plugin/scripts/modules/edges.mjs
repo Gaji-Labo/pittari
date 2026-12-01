@@ -6,6 +6,7 @@ import { formatDelta } from "./report.mjs";
 
 // ---- 実装側（ブラウザ内で実行する。Playwright がソースを文字列化して渡すので、この関数の外を参照しない） ----
 
+// Stryker disable all: この関数を確かめているのは e2e のテストだけで、mutation testing では e2e を流さない
 export function collectElementBoxes(root) {
 	const rootRect = root.getBoundingClientRect();
 	const elements = [];
@@ -100,6 +101,7 @@ export function collectElementBoxes(root) {
 	walk(root, { left: -Infinity, top: -Infinity, right: Infinity, bottom: Infinity });
 	return elements;
 }
+// Stryker restore all
 
 // ---- 辺の照合 ----
 

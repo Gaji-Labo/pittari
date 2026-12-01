@@ -1,0 +1,8 @@
+{
+	"name": "design-to-code-dev",
+	"private": true,
+	"type": "module",
+	"devDependencies": {
+		"@stryker-mutator/core": "^10.1.1"
+	}
+}

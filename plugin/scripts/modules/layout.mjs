@@ -77,6 +77,7 @@ export function parseMetadata(xmlTexts) {
 
 // ---- 実装側（ブラウザ内で実行する。Playwright がソースを文字列化して渡すので、この関数の外を参照しない） ----
 
+// Stryker disable all: この関数を確かめているのは e2e のテストだけで、mutation testing では e2e を流さない
 export function collectDomBoxes(root) {
 	const rootRect = root.getBoundingClientRect();
 	const boxes = [];
@@ -104,6 +105,7 @@ export function collectDomBoxes(root) {
 	walk(root);
 	return boxes;
 }
+// Stryker restore all
 
 // ---- 対応付け ----
 

@@ -2,3 +2,5 @@ node_modules/
 .design-diff/
 .DS_Store
 .claude/scheduled_tasks.lock
+.stryker-tmp/
+reports/mutation/

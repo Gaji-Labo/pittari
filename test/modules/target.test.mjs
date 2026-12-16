@@ -62,6 +62,11 @@ describe("Stop hook の判定", () => {
 		});
 	});
 
+	test("判定できる辺が無くて不合格なら、そのことを理由に出す", () => {
+		const { reason } = judge(target, [run(1, { edgeMismatched: 0, edgeDecided: 0 })], "a");
+		assert.equal(reason, "pass: false のまま（判定できる辺が無い、diffRatio 1.00%、調整 0/3 回）");
+	});
+
 	test("件数の無い以前の実行記録では、diffRatio だけを理由に出す", () => {
 		const { reason } = judge(target, [{ ...run(1), pixelPass: undefined, layoutMismatched: undefined, edgeMismatched: undefined }], "a");
 		assert.equal(reason, "pass: false のまま（diffRatio 1.00%、調整 0/3 回）");

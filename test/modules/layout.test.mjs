@@ -49,6 +49,11 @@ describe("--metadata の XML", () => {
 	test("ノードの無い XML はエラーにする", () => {
 		assert.throws(() => parseMetadata([METADATA, "no tags"]), { message: "2 番目の --metadata にノードが無い" });
 	});
+
+	test("最初の XML のルートが非表示なら、比べるノードが無いのでエラーにする", () => {
+		const hiddenRoot = METADATA.replace('name="Hero"', 'name="Hero" hidden="true"');
+		assert.throws(() => parseMetadata([hiddenRoot]), { message: /^最初の --metadata のルート "Hero"（id="1:1"）が非表示/ });
+	});
 });
 
 const summarize = ([result]) => ({ status: result.status, method: result.method, element: result.element, rival: result.rival, reason: result.reason, delta: result.delta });

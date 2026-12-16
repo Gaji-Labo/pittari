@@ -46,6 +46,7 @@ export function judge(target, runs, treeHash) {
 	const failures = [
 		latest.layoutMismatched > 0 && `箱のずれ・未対応 ${latest.layoutMismatched} 件`,
 		latest.edgeMismatched > 0 && `辺のずれ ${latest.edgeMismatched} 件`,
+		latest.edgeDecided === 0 && "判定できる辺が無い",
 		`diffRatio ${(latest.diffRatio * 100).toFixed(2)}%${latest.pixelPass === false ? "（閾値超え）" : ""}`,
 	].filter(Boolean);
 	return {

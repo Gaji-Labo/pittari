@@ -49,6 +49,9 @@ export function parseMetadata(xmlTexts) {
 	const empty = trees.findIndex((tree) => tree === null);
 	if (empty !== -1) throw new Error(`${empty + 1} 番目の --metadata にノードが無い`);
 	const [main, ...extras] = trees;
+	if (main.hidden) {
+		throw new Error(`最初の --metadata のルート "${main.name}"（id="${main.id}"）が非表示なので、比べるノードが無い。表示されているノードの get_metadata の出力を渡す`);
+	}
 	const warnings = [];
 	for (const extra of extras) {
 		// 入れ子のインスタンスは外側のインスタンスを差し込んだ後にしか見つからないので、差し込むたびに索引を作り直す

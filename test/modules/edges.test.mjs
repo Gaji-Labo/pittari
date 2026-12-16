@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { compareEdges, formatEdgeReport } from "../../plugin/scripts/modules/edges.mjs";
+import { compareEdges, formatEdgeReport, summarizeEdges } from "../../plugin/scripts/modules/edges.mjs";
 
 const RED = [255, 0, 0];
 const BLUE = [0, 0, 255];
@@ -103,6 +103,32 @@ describe("判定不能の辺", () => {
 	});
 });
 
+describe("辺の合否", () => {
+	const actual = image(100, 80, [{ x: 20, y: 20, w: 40, h: 30, color: RED }]);
+	const summaryOf = (design, elements) => summarizeEdges(compareEdges(design, actual, elements, OPTIONS));
+
+	test("判定できた辺が全て OK なら、判定不能の辺があっても合格にする", () => {
+		const elements = [element(), element({ left: 0, right: 100, painted: NO_SIDES })];
+		assert.deepEqual(summaryOf(actual, elements), { pass: true, mismatched: 0, decided: 4, undecided: 4 });
+	});
+
+	test("ずれの辺があれば不合格にする", () => {
+		const design = image(100, 80, [{ x: 23, y: 20, w: 40, h: 30, color: RED }]);
+		assert.deepEqual(summaryOf(design, [element()]), { pass: false, mismatched: 2, decided: 4, undecided: 0 });
+	});
+
+	test("判定できる辺が 1 本も無ければ不合格にする", () => {
+		assert.deepEqual(summaryOf(actual, [element({ painted: NO_SIDES })]), { pass: false, mismatched: 0, decided: 0, undecided: 4 });
+		assert.deepEqual(summaryOf(actual, []), { pass: false, mismatched: 0, decided: 0, undecided: 0 });
+	});
+
+	test("画像の全面を占める要素だけの対象は、判定できる辺が無いので不合格にする", () => {
+		const photo = image(100, 80, [{ x: 0, y: 0, w: 100, h: 80, color: RED }]);
+		const results = compareEdges(photo, photo, [element({ left: 0, top: 0, right: 100, bottom: 80 })], OPTIONS);
+		assert.deepEqual(summarizeEdges(results), { pass: false, mismatched: 0, decided: 0, undecided: 4 });
+	});
+});
+
 describe("入れ子の要素の辺", () => {
 	// collectElementBoxes は親を子より先に集めるので、渡す順は外側の要素が先になる
 	test("位置も範囲も同じ辺は 1 つにまとめ、要素の名前を渡された順に並べる", () => {
@@ -149,6 +175,12 @@ describe("文字の辺", () => {
 });
 
 describe("報告の行", () => {
+	test("[辺] の判定できる辺が無ければ、PASS ではなく FAIL と理由を出す", () => {
+		const report = formatEdgeReport([], 1);
+		assert.match(report, /^\[辺\] FAIL 判定できる辺が 1 本も無く、配置のずれを測れていない/);
+		assert.doesNotMatch(report, /PASS/);
+	});
+
 	test("[辺] のずれの行に、辺の位置とずれを出す", () => {
 		const report = formatEdgeReport(
 			[{ side: "top", kind: "box", positionCssPx: 10, rangeCssPx: [0, 100], elements: ["div.card"], status: "ずれ", delta: -2, reason: null }],

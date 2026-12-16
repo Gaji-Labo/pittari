@@ -3,7 +3,7 @@ import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createSocket } from "node:dgram";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { networkInterfaces, tmpdir } from "node:os";
@@ -41,13 +41,15 @@ const otherPortPage = (otherOrigin) => `${PAGE}
 <img src="${otherOrigin}/image.png">
 <iframe src="${otherOrigin}/.env"></iframe>
 <script>fetch("${otherOrigin}/api", { mode: "no-cors" }).catch(() => {});</script>`;
+// 要素の縁がどれも撮影範囲の端にあたり、外側の画素が無いので、どの辺も判定できない
+const FULL_BLEED_PAGE = '<!doctype html><body style="margin:0"><div id="t" style="width:100px;height:50px;background:#f00"></div></body>';
 const METADATA = '<frame id="1:1" name="t" x="0" y="0" width="100" height="50"><text id="1:2" name="x" x="0" y="0" width="40" height="20" /></frame>';
 
-function designPng() {
+function designPng(colorAt = (x, y) => (x < 40 && y < 20 ? [0, 0, 255, 255] : [255, 0, 0, 255])) {
 	const png = new PNG({ width: 100, height: 50 });
 	for (let y = 0; y < 50; y++) {
 		for (let x = 0; x < 100; x++) {
-			png.data.set(x < 40 && y < 20 ? [0, 0, 255, 255] : [255, 0, 0, 255], (y * 100 + x) * 4);
+			png.data.set(colorAt(x, y), (y * 100 + x) * 4);
 		}
 	}
 	return PNG.sync.write(png);
@@ -90,7 +92,7 @@ before(async () => {
 	otherOrigin = `http://127.0.0.1:${otherServer.address().port}`;
 	server = createServer((request, response) => {
 		response.setHeader("content-type", "text/html");
-		const pages = { "/webrtc": webrtcPage(stunPort), "/other-port": otherPortPage(otherOrigin) };
+		const pages = { "/webrtc": webrtcPage(stunPort), "/other-port": otherPortPage(otherOrigin), "/full-bleed": FULL_BLEED_PAGE };
 		response.end(pages[request.url] ?? PAGE);
 	});
 	await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -127,6 +129,17 @@ describe("design-diff", { timeout: 60_000 }, () => {
 		assert.match(stdout, /（文字）/);
 		assert.match(stdout, /\[画素\] PASS/);
 		assert.ok(existsSync(join(project, ".design-diff", "t-100", "layout.json")));
+	});
+
+	test("判定できる辺が 1 本も無ければ、画素が揃っていても不合格で終わり、実行記録に残す", async () => {
+		const plainDesign = join(base, "plain.png");
+		writeFileSync(plainDesign, designPng(() => [255, 0, 0, 255]));
+		const { code, stdout, stderr } = await designDiff(["--design", plainDesign, "--design-width", "100"], new URL("/full-bleed", url).href);
+		assert.equal(code, 1, `${stdout}\n${stderr}`);
+		assert.match(stdout, /\[辺\] FAIL 判定できる辺が 1 本も無く/);
+		assert.match(stdout, /\[画素\] PASS/);
+		const run = JSON.parse(readFileSync(join(project, ".design-diff", "t-100-100", "runs.jsonl"), "utf8"));
+		assert.deepEqual([run.pass, run.pixelPass, run.edgeMismatched, run.edgeDecided], [false, true, 0, 0]);
 	});
 
 	for (const [option, path] of [

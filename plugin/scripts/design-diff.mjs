@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { chromium } from "playwright-core";
 import pixelmatch from "pixelmatch";
 import { PNG } from "pngjs";
-import { collectElementBoxes, compareEdges, formatEdgeReport } from "./modules/edges.mjs";
+import { collectElementBoxes, compareEdges, formatEdgeReport, summarizeEdges } from "./modules/edges.mjs";
 import { collectDomBoxes, compareLayout, formatLayoutReport, parseMetadata } from "./modules/layout.mjs";
 import { createDestinationPolicy, isValidAllowDomain, isValidAllowOrigin, portOf, startBlockingProxy } from "./modules/network.mjs";
 import { appendResultsFile, readInputFile, UnsafeResultsPathError, writeResultsFiles } from "./modules/results.mjs";
@@ -416,9 +416,8 @@ const edgeResults = figmaNodes
 			tolerance: layoutTolerance,
 			isExcluded: (x, y) => excludedMask[y * canvasWidth + x] === 1,
 		});
-const edgeDecided = edgeResults?.filter((result) => result.status !== "判定不能") ?? [];
-const edgePass = edgeDecided.every((result) => result.status === "OK");
-const pass = pixelPass && layoutPass && edgePass;
+const edgeSummary = edgeResults && summarizeEdges(edgeResults);
+const pass = pixelPass && layoutPass && (edgeSummary === null || edgeSummary.pass);
 
 // ---- 差分クラスタ ----
 // AI が画像を読まずに修正箇所のあたりを付けるための概算レポート。座標はセル（16px）精度で十分とする。
@@ -540,13 +539,7 @@ const summary = {
 		mismatched: layoutResults.filter((result) => result.status !== "OK").length,
 		total: layoutResults.length,
 	},
-	edges: edgeResults && {
-		pass: edgePass,
-		tolerance: layoutTolerance,
-		mismatched: edgeDecided.filter((result) => result.status !== "OK").length,
-		decided: edgeDecided.length,
-		undecided: edgeResults.length - edgeDecided.length,
-	},
+	edges: edgeSummary && { ...edgeSummary, tolerance: layoutTolerance },
 	diffRatio,
 	diffPixels,
 	totalPixels,
@@ -588,6 +581,7 @@ try {
 			diffRatio,
 			layoutMismatched: summary.layout?.mismatched ?? null,
 			edgeMismatched: summary.edges?.mismatched ?? null,
+			edgeDecided: summary.edges?.decided ?? null,
 			treeHash,
 		})}\n`,
 	);

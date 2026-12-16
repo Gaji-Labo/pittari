@@ -410,14 +410,23 @@ export function compareEdges(designPng, actualPng, elements, { scale, offset, to
 	});
 }
 
+export function summarizeEdges(results) {
+	const mismatched = results.filter((result) => result.status === "ずれ").length;
+	const undecided = results.filter((result) => result.status === "判定不能").length;
+	const decided = results.length - undecided;
+	return { pass: decided > 0 && mismatched === 0, mismatched, decided, undecided };
+}
+
 export function formatEdgeReport(results, tolerance) {
-	const decided = results.filter((result) => result.status !== "判定不能");
-	const mismatched = decided.filter((result) => result.status !== "OK");
-	const undecided = results.length - decided.length;
+	const { decided, undecided } = summarizeEdges(results);
+	if (decided === 0) {
+		return `[辺] FAIL 判定できる辺が 1 本も無く、配置のずれを測れていない（判定不能 ${undecided} 辺）。対象のセレクタと --exclude の範囲を確かめる。どちらも正しければ、実装を調整しても合格にならない`;
+	}
+	const mismatched = results.filter((result) => result.status === "ずれ");
 	const lines = [
 		mismatched.length === 0
-			? `[辺] PASS 判定できた全 ${decided.length} 辺が許容 ±${tolerance}px に収まっている（判定不能 ${undecided} 辺は数えない）`
-			: `[辺] FAIL 判定できた ${decided.length} 辺のうち ${mismatched.length} 辺にずれ（許容 ±${tolerance}px、判定不能 ${undecided} 辺は数えない、位置は画像の左上が原点、値は 実装 − デザイン画像）`,
+			? `[辺] PASS 判定できた全 ${decided} 辺が許容 ±${tolerance}px に収まっている（判定不能 ${undecided} 辺は数えない）`
+			: `[辺] FAIL 判定できた ${decided} 辺のうち ${mismatched.length} 辺にずれ（許容 ±${tolerance}px、判定不能 ${undecided} 辺は数えない、位置は画像の左上が原点、値は 実装 − デザイン画像）`,
 	];
 	for (const result of mismatched.slice(0, MAX_CONSOLE_EDGES)) {
 		const [axis, along] = result.side === "top" || result.side === "bottom" ? ["y", "x"] : ["x", "y"];

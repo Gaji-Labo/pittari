@@ -169,6 +169,18 @@ describe("画像から測るとき", () => {
 		}
 	});
 
+	test("色だけが違う要素は、位置のずれとして報告しない", () => {
+		for (const scale of SCALES) {
+			for (const color of [BLUE, GREEN, BLACK]) {
+				const measure = (design: Rect) =>
+					offsets(measureByImage([button], draw(SIZE, scale, [{ ...design, color }]), draw(SIZE, scale, [{ ...BOX, color: RED }]), scale));
+				assert.deepEqual(measure(BOX), all(0, 0, 0, 0), `${scale} 倍 ${color}`);
+				const moved = measure(move(BOX, 5, 0));
+				assert.deepEqual([moved.left, moved.right], ["not-found", "not-found"], `${scale} 倍 ${color} 色も位置も違えば、px の値を出さない`);
+			}
+		}
+	});
+
 	test("角丸の部分は、縁の照合に使わない", () => {
 		for (const scale of SCALES) {
 			const actualBox = move(BOX, 3, 0);

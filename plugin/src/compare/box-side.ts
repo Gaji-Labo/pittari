@@ -10,6 +10,9 @@ export type SideResult = { status: "measured"; offset: number } | { status: "not
 /** この差（CSS px）までなら、切り取る位置と同じ縁とみなす */
 const CLIP_TOLERANCE = 0.5;
 
+/** 色の違う要素を同じ要素とみなす位置の差（CSS px） */
+const RECOLORED_RANGE = 1;
+
 /** 縁をまたいで隣り合う 2 画素の色 */
 type Step = readonly [Color, Color];
 
@@ -65,6 +68,23 @@ export function measureBoxSide(element: ImageElement, side: Side, { design, actu
 			if (value <= contrast / 2 && (best === null || value < best.difference)) best = { shift, difference: value };
 		}
 	}
-	if (best === null) return { status: "not-found" };
-	return { status: "measured", offset: (line - (line + best.shift)) / scale };
+	const shift = best?.shift ?? recoloredShift();
+	if (shift === null) return { status: "not-found" };
+	return { status: "measured", offset: (line - (line + shift)) / scale };
+
+	// 要素の色だけが違うと、縁の内側の色が合わない。外側の色が同じ縁がほぼ同じ位置にあれば、同じ要素とみなす。
+	// 離れた位置では、色の違う別の要素の縁と見分けられないので探さない
+	function recoloredShift(): number | null {
+		const outer = side === "left" || side === "top" ? 0 : 1;
+		for (let distance = 0; distance <= RECOLORED_RANGE * scale; distance++) {
+			for (const shift of distance === 0 ? [0] : [-distance, distance]) {
+				const matched = visible.filter(({ along, step }) => {
+					const other = stepAt(design, vertical, line + shift, along);
+					return other && colorDistance(...other) > SAME_COLOR && colorDistance(step[outer], other[outer]) <= SAME_COLOR;
+				});
+				if (matched.length > visible.length / 2) return shift;
+			}
+		}
+		return null;
+	}
 }

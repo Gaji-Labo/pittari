@@ -9,6 +9,8 @@ export type PixelDifference = {
 	count: number;
 	/** 違う画素の多い順 */
 	areas: Area[];
+	/** 画素ごとに、違えば 1。寸法は 2 枚の画像の大きいほうに合わせる */
+	map: { width: number; height: number; different: Uint8Array };
 };
 
 const COLOR_THRESHOLD = 0.1;
@@ -57,7 +59,7 @@ export function comparePixels(design: Image, actual: Image, exclude: Rect[]): Pi
 		if (mask[i * 4] === 255) different[i] = 1;
 		count += different[i]!;
 	}
-	return { ratio: compared === 0 ? null : count / compared, count, areas: groupAreas(different, width, height) };
+	return { ratio: compared === 0 ? null : count / compared, count, areas: groupAreas(different, width, height), map: { width, height, different } };
 }
 
 function copyPixel(image: Image, x: number, y: number, target: Uint8Array, index: number): void {

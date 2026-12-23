@@ -4,14 +4,12 @@ import { isWithin, type Limits } from "../compare/verdict.ts";
 
 const SIDE_NAMES: Record<Side, string> = { left: "左辺", right: "右辺", top: "上辺", bottom: "下辺" };
 
-/** 例: 右へ 3px。左右の辺は右か左、上下の辺は下か上で書く */
 function direction(side: Side, offset: number): string {
 	const horizontal = side === "left" || side === "right";
 	const toward = horizontal ? (offset > 0 ? "右" : "左") : offset > 0 ? "下" : "上";
 	return `${toward}へ ${Math.round(Math.abs(offset) * 100) / 100}px`;
 }
 
-/** 許容範囲に収まらない要素を 1 行ずつ書く。測れなかった辺は数だけを書くので、ここには出さない */
 export function describeOffsets(measurements: Measurement[], limits: Limits): string[] {
 	const bySubject = new Map<string, string[]>();
 	for (const m of measurements) {

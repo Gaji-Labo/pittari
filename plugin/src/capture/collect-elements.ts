@@ -5,8 +5,7 @@ import type { Rect, Side } from "../compare/types.ts";
 export type PageElement = ImageElement & DomElement;
 
 export type CollectedPage = {
-	/** 比較対象が占める範囲。ページの左上を原点とする CSS px の整数 */
-	target: Rect;
+	screenshotClip: Rect;
 	elements: PageElement[];
 };
 
@@ -44,7 +43,7 @@ export function collectElements(root: Element): CollectedPage {
 		);
 	};
 
-	const radiusOf = (style: CSSStyleDeclaration, rect: DOMRect): number => {
+	const maxCornerRadiusOf = (style: CSSStyleDeclaration, rect: DOMRect): number => {
 		const longer = Math.max(rect.width, rect.height);
 		const corners = [style.borderTopLeftRadius, style.borderTopRightRadius, style.borderBottomLeftRadius, style.borderBottomRightRadius];
 		const values = corners.flatMap((corner) =>
@@ -91,7 +90,7 @@ export function collectElements(root: Element): CollectedPage {
 				text,
 				box: toRect(rect),
 				paintedSides: paintedSides(element, style),
-				radius: radiusOf(style, rect),
+				maxCornerRadius: maxCornerRadiusOf(style, rect),
 				clip: contentClip && toRect(contentClip),
 				textLines: textLinesOf(element).map(toRect),
 			};
@@ -109,7 +108,7 @@ export function collectElements(root: Element): CollectedPage {
 	visit(root, null);
 
 	return {
-		target: {
+		screenshotClip: {
 			x: originX,
 			y: originY,
 			width: Math.round(rootRect.right + scrollX) - originX,

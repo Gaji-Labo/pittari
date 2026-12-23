@@ -1,7 +1,6 @@
 import type { Image, Rect } from "../../plugin/src/compare/types.ts";
 
 export type Color = readonly [number, number, number];
-/** radius は角丸の半径（CSS px） */
 export type Shape = Rect & { color: Color; radius?: number };
 
 export const WHITE: Color = [255, 255, 255];
@@ -31,15 +30,10 @@ function isInside({ x, y, width, height, radius = 0 }: Shape, px: number, py: nu
 	return Math.hypot(dx, dy) <= radius;
 }
 
-/** 縦棒 3 本と横棒 1 本で、すき間のある文字列に見立てた図形を描く。外接矩形は渡した範囲と同じ */
-export function drawText(range: Rect, color: Color): Shape[] {
-	const stem = (x: number) => ({ x, y: range.y, width: 2, height: range.height, color });
-	return [
-		stem(range.x),
-		stem(range.x + 6),
-		stem(range.x + range.width - 2),
-		{ x: range.x + 6, y: range.y + range.height - 2, width: range.width - 6, height: 2, color },
-	];
+export function drawGappedText(boundingBox: Rect, color: Color): Shape[] {
+	const { x, y, width, height } = boundingBox;
+	const stem = (stemX: number) => ({ x: stemX, y, width: 2, height, color });
+	return [stem(x), stem(x + 6), stem(x + width - 2), { x: x + 6, y: y + height - 2, width: width - 6, height: 2, color }];
 }
 
 export const move = <T extends Rect>(rect: T, dx: number, dy: number): T => ({ ...rect, x: rect.x + dx, y: rect.y + dy });

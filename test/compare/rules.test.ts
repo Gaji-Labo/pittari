@@ -1,11 +1,11 @@
 import { describe, test } from "vitest";
 import assert from "node:assert/strict";
 import { type DomElement, type FigmaNode, measureByFigma } from "../../plugin/src/compare/figma.ts";
-import { type ImageElement, measureByImage, SEARCH_RANGE } from "../../plugin/src/compare/image.ts";
+import { type ImageElement, measureByImage, SEARCH_RANGE_CSS_PX } from "../../plugin/src/compare/image.ts";
 import { comparePixels } from "../../plugin/src/compare/pixels.ts";
 import { type Measurement, type Rect, SIDES } from "../../plugin/src/compare/types.ts";
 import { judge } from "../../plugin/src/compare/verdict.ts";
-import { BLACK, BLUE, type Color, draw, drawText, GREEN, move, RED, WHITE } from "./draw.ts";
+import { BLACK, BLUE, type Color, draw, drawGappedText, GREEN, move, RED, WHITE } from "./draw.ts";
 
 const SIZE = { width: 120, height: 90 };
 const BOX: Rect = { x: 30, y: 30, width: 50, height: 24 };
@@ -19,7 +19,6 @@ const offsets = (measurements: Measurement[]) =>
 	Object.fromEntries(measurements.map((m) => ["side" in m ? m.side : "-", m.status === "measured" ? m.offset : m.status]));
 const all = (left: Outcome, right: Outcome, top: Outcome, bottom: Outcome) => ({ left, right, top, bottom });
 
-// 同じデザインと実装を、3 つの測り方に同じ形で渡す
 const METHODS: Record<string, (design: Rect, actual: Rect, scale: number) => Measurement[]> = {
 	"画像の箱": (design, actual, scale) =>
 		measureByImage(
@@ -31,8 +30,8 @@ const METHODS: Record<string, (design: Rect, actual: Rect, scale: number) => Mea
 	"画像の文字": (design, actual, scale) =>
 		measureByImage(
 			[label(actual)],
-			draw(SIZE, scale, drawText(design, BLACK)),
-			draw(SIZE, scale, drawText(actual, BLACK)),
+			draw(SIZE, scale, drawGappedText(design, BLACK)),
+			draw(SIZE, scale, drawGappedText(actual, BLACK)),
 			scale,
 		).filter((m) => m.kind === "text"),
 	"Figma のデータ": (design, actual) =>
@@ -42,7 +41,7 @@ const METHODS: Record<string, (design: Rect, actual: Rect, scale: number) => Mea
 };
 
 function element(name: string, box: Rect, options: Partial<ImageElement> = {}): ImageElement {
-	return { name, box, paintedSides: SIDES, radius: 0, clip: null, textLines: [], ...options };
+	return { name, box, paintedSides: SIDES, maxCornerRadius: 0, clip: null, textLines: [], ...options };
 }
 function label(line: Rect): ImageElement {
 	return element("label", { x: 0, y: 0, ...SIZE }, { paintedSides: [], textLines: [line] });
@@ -69,7 +68,7 @@ describe("位置と寸法", () => {
 		}
 	});
 
-	test("n px ずらせば、ずらした向きに n px と出る", () => {
+	test("実装を右か下へ n px ずらせば n、左か上へずらせば −n と、CSS px で出る", () => {
 		for (const [method, measure] of Object.entries(METHODS)) {
 			for (const scale of SCALES) {
 				for (const n of SHIFTS) {
@@ -139,11 +138,11 @@ describe("画像から測るとき", () => {
 		const notFound = Object.fromEntries(SIDES.map((side) => [side, "not-found"]));
 		for (const scale of SCALES) {
 			const actual = draw(SIZE, scale, [{ ...BOX, color: RED }]);
-			const far = move(BOX, SEARCH_RANGE + 1, SEARCH_RANGE + 1);
+			const far = move(BOX, SEARCH_RANGE_CSS_PX + 1, SEARCH_RANGE_CSS_PX + 1);
 			assert.deepEqual(offsets(measureByImage([button], draw(SIZE, scale, [{ ...far, color: RED }]), actual, scale)), notFound, `${scale} 倍 範囲の外`);
 			assert.deepEqual(offsets(measureByImage([button], draw(SIZE, scale, []), actual, scale)), notFound, `${scale} 倍 デザインに無い`);
 
-			const text = measureByImage([label(BOX)], draw(SIZE, scale, []), draw(SIZE, scale, drawText(BOX, BLACK)), scale).filter((m) => m.kind === "text");
+			const text = measureByImage([label(BOX)], draw(SIZE, scale, []), draw(SIZE, scale, drawGappedText(BOX, BLACK)), scale).filter((m) => m.kind === "text");
 			assert.deepEqual(offsets(text), notFound, `${scale} 倍 文字がデザインに無い`);
 		}
 	});
@@ -151,17 +150,20 @@ describe("画像から測るとき", () => {
 	test("近くに別の要素があっても、その縁と取り違えない", () => {
 		for (const scale of SCALES) {
 			for (const color of [BLUE, GREEN, BLACK] satisfies Color[]) {
-				// 実装のボタンは 6px 右にずれ、デザインのボタンの右隣に別の色の要素がある
-				const design = [{ ...BOX, color: RED }, { ...BOX, x: BOX.x + BOX.width + 4, width: 20, color }];
-				const actual = [{ ...move(BOX, 6, 0), color: RED }];
+				const designWithNeighbor = [{ ...BOX, color: RED }, { ...BOX, x: BOX.x + BOX.width + 4, width: 20, color }];
+				const actualMovedRight = [{ ...move(BOX, 6, 0), color: RED }];
 				const shifted: ImageElement = { ...button, box: move(BOX, 6, 0) };
-				assert.deepEqual(offsets(measureByImage([shifted], draw(SIZE, scale, design), draw(SIZE, scale, actual), scale)), all(6, 6, 0, 0), `${scale} 倍 ${color} 箱`);
+				assert.deepEqual(
+					offsets(measureByImage([shifted], draw(SIZE, scale, designWithNeighbor), draw(SIZE, scale, actualMovedRight), scale)),
+					all(6, 6, 0, 0),
+					`${scale} 倍 ${color} 箱`,
+				);
 
 				const neighbor = { x: BOX.x + BOX.width + 9, y: BOX.y, width: 12, height: BOX.height, color };
 				const text = measureByImage(
 					[label(move(BOX, 3, 0))],
-					draw(SIZE, scale, [...drawText(BOX, BLACK), neighbor]),
-					draw(SIZE, scale, [...drawText(move(BOX, 3, 0), BLACK), neighbor]),
+					draw(SIZE, scale, [...drawGappedText(BOX, BLACK), neighbor]),
+					draw(SIZE, scale, [...drawGappedText(move(BOX, 3, 0), BLACK), neighbor]),
 					scale,
 				).filter((m) => m.kind === "text");
 				assert.deepEqual(offsets(text), all(3, 3, 0, 0), `${scale} 倍 ${color} 文字`);
@@ -187,7 +189,7 @@ describe("画像から測るとき", () => {
 			const measure = (designRadius: number, actualRadius: number) =>
 				offsets(
 					measureByImage(
-						[element("button", actualBox, { radius: actualRadius })],
+						[element("button", actualBox, { maxCornerRadius: actualRadius })],
 						draw(SIZE, scale, [{ ...BOX, color: RED, radius: designRadius }]),
 						draw(SIZE, scale, [{ ...actualBox, color: RED, radius: actualRadius }]),
 						scale,
@@ -201,23 +203,50 @@ describe("画像から測るとき", () => {
 	});
 
 	test("親要素に切り取られて見えない縁は、測らない", () => {
-		// 親は左上の 40×20 だけを見せる。子の右辺と下辺にあたる位置には、別の要素の縁が見えている
 		const clip = { ...BOX, width: 40, height: 20 };
-		const others = [
+		const edgesBehindClippedSides = [
 			{ x: BOX.x + BOX.width, y: BOX.y, width: 10, height: BOX.height, color: BLUE },
 			{ x: BOX.x, y: BOX.y + BOX.height, width: BOX.width, height: 10, color: BLUE },
 		];
-		const image = draw(SIZE, 1, [{ ...clip, color: RED }, ...others]);
+		const image = draw(SIZE, 1, [{ ...clip, color: RED }, ...edgesBehindClippedSides]);
 		assert.deepEqual(offsets(measureByImage([element("photo", BOX, { clip })], image, image, 1)), all(0, notMeasured, 0, notMeasured));
 		assert.deepEqual(offsets(measureByImage([element("photo", clip, { clip })], image, image, 1)), all(0, 0, 0, 0), "切り取る位置と同じ縁は見えている");
 
-		const hidden = measureByImage([element("label", BOX, { clip, paintedSides: [], textLines: [others[0]!] })], image, image, 1);
+		const hidden = measureByImage([element("label", BOX, { clip, paintedSides: [], textLines: [edgesBehindClippedSides[0]!] })], image, image, 1);
 		assert.ok(hidden.every((m) => m.status === notMeasured), "切り取られた文字の場所に写る別の要素を、文字とみなさない");
 
-		const text = draw(SIZE, 1, drawText(BOX, BLACK));
-		const cut = draw(SIZE, 1, [...drawText(BOX, BLACK), { x: 70, y: 0, width: 50, height: SIZE.height, color: WHITE }]);
+		const text = draw(SIZE, 1, drawGappedText(BOX, BLACK));
+		const cut = draw(SIZE, 1, [...drawGappedText(BOX, BLACK), { x: 70, y: 0, width: 50, height: SIZE.height, color: WHITE }]);
 		const partly = measureByImage([{ ...label(BOX), clip: { x: 0, y: 0, width: 70, height: SIZE.height } }], text, cut, 1);
 		assert.deepEqual(offsets(partly.filter((m) => m.kind === "text")), all(0, notMeasured, 0, 0), "文字が途中で切れた側だけを測らない");
+	});
+
+	test("探す範囲の端を越えて続く字を、範囲の端までの字とみなさない", () => {
+		for (const scale of SCALES) {
+			const wider = { ...BOX, width: BOX.width + SEARCH_RANGE_CSS_PX + 12 };
+			const text = measureByImage([label(BOX)], draw(SIZE, scale, drawGappedText(wider, BLACK)), draw(SIZE, scale, drawGappedText(BOX, BLACK)), scale);
+			assert.deepEqual(offsets(text.filter((m) => m.kind === "text")), all(0, "not-found", 0, 0), `${scale} 倍`);
+		}
+	});
+
+	test("実装の文字の中にあるすき間は、デザインでも同じ文字列の中のすき間とみなす", () => {
+		const bars = (rect: Rect) => [
+			{ ...rect, height: 2, color: BLACK },
+			{ ...rect, y: rect.y + rect.height - 2, height: 2, color: BLACK },
+		];
+		for (const scale of SCALES) {
+			const text = measureByImage([label(move(BOX, 0, 3))], draw(SIZE, scale, bars(BOX)), draw(SIZE, scale, bars(move(BOX, 0, 3))), scale);
+			assert.deepEqual(offsets(text.filter((m) => m.kind === "text")), all(0, 0, 3, 3), `${scale} 倍 上下に離れた 2 本の横棒`);
+		}
+	});
+
+	test("左右は、実装の文字のすき間より広い単語の間の空白も、同じ文字列に含める", () => {
+		for (const scale of SCALES) {
+			const nextWord = { x: BOX.x + BOX.width + 6, y: BOX.y, width: 1, height: BOX.height, color: BLACK };
+			const text = measureByImage([label(BOX)], draw(SIZE, scale, [...drawGappedText(BOX, BLACK), nextWord]), draw(SIZE, scale, drawGappedText(BOX, BLACK)), scale);
+			const designRight = nextWord.x + nextWord.width;
+			assert.deepEqual(offsets(text.filter((m) => m.kind === "text")), all(0, BOX.x + BOX.width - designRight, 0, 0), `${scale} 倍`);
+		}
 	});
 
 	test("背景も枠も無い要素の縁は、測らない", () => {
@@ -285,8 +314,7 @@ describe("Figma のデータで測るとき", () => {
 		assert.deepEqual(measureTitle([{ ...dom("h2", BOX, "お知らせ"), textBox: { ...BOX, width: 20 } }]), all(0, 0, 0, 0), "要素の箱のほうが近い");
 	});
 
-	test("文字の無い要素は、離れすぎた要素に対応付けない", () => {
-		// 離れてよい距離は、幅と高さの平均と 16px の大きいほう
+	test("文字の無い要素は、幅と高さの平均と 16px の大きいほうより離れた要素に対応付けない", () => {
 		for (const [size, limit] of [
 			[{ width: 8, height: 8 }, 16],
 			[{ width: 60, height: 20 }, 40],
@@ -320,6 +348,7 @@ describe("画素の差分", () => {
 		}
 		const shorter = comparePixels(draw(SIZE, 1, []), draw({ ...SIZE, height: SIZE.height - 10 }, 1, []), []);
 		assert.equal(shorter.count, SIZE.width * 10, "片方の画像にしか無い部分は、違うと数える");
+		assert.deepEqual([shorter.map.width, shorter.map.height], [SIZE.width, SIZE.height], "違う画素の地図は、大きいほうの画像に合わせる");
 	});
 
 	test("比較から外した範囲は、違っていても数えない", () => {
@@ -333,7 +362,7 @@ describe("画素の差分", () => {
 		assert.equal(comparePixels(design, actual, [{ x: 0, y: 0, ...SIZE }]).ratio, null, "全体を外したら、割合を出さない");
 	});
 
-	test("違いが集まっている場所として、色を変えた範囲を指す", () => {
+	test("違いが集まっている場所として、色を変えた範囲を、違う画素の多い順に指す", () => {
 		const small = { x: 2, y: 2, width: 6, height: 5 };
 		const result = comparePixels(
 			draw(SIZE, 1, [background]),

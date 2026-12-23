@@ -11,7 +11,7 @@ import type { Measurement } from "../../plugin/src/compare/types.ts";
 import { judge } from "../../plugin/src/compare/verdict.ts";
 import { drawDifference, encodePng, joinHorizontally } from "../../plugin/src/report/png.ts";
 import { describeOffsets, describePixels } from "../../plugin/src/report/text.ts";
-import { CARD_FIGMA, PAGE_SIZE, SAMPLES } from "./examples.ts";
+import { CARD_STYLE_AS_FIGMA, PAGE_SIZE, SAMPLES } from "./examples.ts";
 
 const LIMITS = { offset: 1, pixelRatio: 0.02 };
 const SCALE = 2;
@@ -40,7 +40,7 @@ const server = createServer((request, response) => {
 		response.writeHead(404).end();
 		return;
 	}
-	const style = version === "design" ? sample.design : sample.design + sample.change;
+	const style = version === "design" ? sample.design : sample.design + sample.cssAddedForActual;
 	response.setHeader("content-type", "text/html; charset=utf-8");
 	response.end(`<!doctype html><html lang="ja"><meta charset="utf-8"><style>body { margin: 0 } ${style}</style>${sample.html}</html>`);
 });
@@ -64,10 +64,10 @@ try {
 			results.push({
 				id: sample.id,
 				title: sample.title,
-				change: sample.change,
+				change: sample.cssAddedForActual,
 				pixels: describePixels(pixels, SCALE),
 				byImage: evaluate(measureByImage(actual.elements, design.image, actual.image, SCALE), pixels.ratio, sample.byImage),
-				byFigma: sample.byFigma && evaluate(measureByFigma(CARD_FIGMA, actual.elements, LIMITS.offset), pixels.ratio, sample.byFigma),
+				byFigma: sample.byFigma && evaluate(measureByFigma(CARD_STYLE_AS_FIGMA, actual.elements, LIMITS.offset), pixels.ratio, sample.byFigma),
 			});
 		}
 	});

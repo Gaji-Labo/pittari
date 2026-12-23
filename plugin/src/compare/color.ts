@@ -2,10 +2,8 @@ import type { Image } from "./types.ts";
 
 export type Color = readonly [number, number, number];
 
-/** RGB の差の合計がこの値以下なら、同じ色とみなす */
-export const SAME_COLOR = 12;
+export const SAME_COLOR_MAX_DISTANCE = 12;
 
-/** 半透明の画素は、白の上に重ねた色にする */
 export function colorAt(image: Image, x: number, y: number): Color {
 	const i = (y * image.width + x) * 4;
 	const alpha = image.data[i + 3]! / 255;

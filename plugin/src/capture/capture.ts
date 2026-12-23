@@ -18,7 +18,6 @@ export type Capture = { image: Image; elements: CollectedPage["elements"] };
 const VISIBLE_TIMEOUT = 10_000;
 const SETTLE_TIME = 300;
 
-/** 同じ Chrome とプロキシサーバーで、続けて何枚も撮る */
 export async function withCapture<T>(
 	options: Pick<CaptureOptions, "url" | "allowDomains" | "allowOrigins">,
 	use: (capture: (page: Omit<CaptureOptions, "allowDomains" | "allowOrigins">) => Promise<Capture>) => Promise<T>,
@@ -48,7 +47,7 @@ export async function withCapture<T>(
 					await target.scrollIntoViewIfNeeded();
 					await page.waitForTimeout(SETTLE_TIME);
 					const collected = await target.evaluate(collectElements);
-					const png = await page.screenshot({ fullPage: true, clip: collected.target });
+					const png = await page.screenshot({ fullPage: true, clip: collected.screenshotClip });
 					assertOrigin();
 					return { image: decodePng(png), elements: collected.elements };
 				} finally {

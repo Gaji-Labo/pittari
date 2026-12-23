@@ -2,7 +2,17 @@
 	"name": "design-to-code-dev",
 	"private": true,
 	"type": "module",
+	"scripts": {
+		"typecheck": "tsc",
+		"test": "vitest run --reporter=verbose",
+		"examples": "node test/examples/run.ts",
+		"mutation": "mutator"
+	},
 	"devDependencies": {
-		"@stryker-mutator/core": "^10.1.1"
+		"@mizchi/mutator": "^0.5.9",
+		"@types/node": "^24.19.5",
+		"@types/pngjs": "^6.0.5",
+		"typescript": "^7.0.2",
+		"vitest": "^5.1.2"
 	}
 }

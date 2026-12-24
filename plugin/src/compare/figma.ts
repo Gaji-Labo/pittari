@@ -36,8 +36,7 @@ function measureNode(node: FigmaNode, elements: DomElement[], tolerance: number)
 		(other) =>
 			other.distance - best.distance <= tolerance * 2 &&
 			distance(other.box, best.box) > 0 &&
-			// 同じ文字を持つ親子は、同じ文字を指している
-			!(text !== null && (contains(other.element.box, best.element.box) || contains(best.element.box, other.element.box))),
+			!(text !== null && isNested(other.element.box, best.element.box)),
 	);
 	if (!placedAsDesigned && rivals.length > 0) {
 		return [{ ...subject, status: "ambiguous", candidates: [best, ...rivals].map(({ element }) => element.name) }];
@@ -56,6 +55,10 @@ function nearestBox(node: Rect, element: DomElement): Candidate {
 
 function distance(a: Rect, b: Rect): number {
 	return Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs(a.width - b.width) + Math.abs(a.height - b.height);
+}
+
+function isNested(a: Rect, b: Rect): boolean {
+	return contains(a, b) || contains(b, a);
 }
 
 function contains(outer: Rect, inner: Rect): boolean {

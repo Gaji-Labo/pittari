@@ -5,6 +5,7 @@ import type { PixelDifference } from "../compare/pixels.ts";
 const GAP = 8;
 const GAP_COLOR = [136, 136, 136, 255];
 const DIFFERENT_COLOR = [230, 0, 60, 255];
+const FADED_ACTUAL_OPACITY = 0.25;
 
 export function decodePng(buffer: Buffer): Image {
 	const { width, height, data } = PNG.sync.read(buffer);
@@ -17,7 +18,6 @@ export function encodePng(image: Image): Buffer {
 	return PNG.sync.write(png);
 }
 
-/** 実装の画像を薄くし、違う画素を赤で塗る */
 export function drawDifference(actual: Image, { width, height, different }: PixelDifference["map"]): Image {
 	const data = new Uint8Array(width * height * 4).fill(255);
 	for (let y = 0; y < height; y++) {
@@ -27,7 +27,7 @@ export function drawDifference(actual: Image, { width, height, different }: Pixe
 				data.set(DIFFERENT_COLOR, to);
 			} else if (x < actual.width && y < actual.height) {
 				const from = (y * actual.width + x) * 4;
-				for (let channel = 0; channel < 3; channel++) data[to + channel] = 255 - (255 - actual.data[from + channel]!) * 0.25;
+				for (let channel = 0; channel < 3; channel++) data[to + channel] = 255 - (255 - actual.data[from + channel]!) * FADED_ACTUAL_OPACITY;
 			}
 		}
 	}

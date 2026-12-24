@@ -37,8 +37,7 @@ const node = (name: string, x: number, y: number, width: number, height: number,
 	...rest,
 });
 
-/** CARD_STYLE と同じ数値を、Figma のデータの形で書いたもの */
-export const CARD_FIGMA = node("セクション", 0, 0, 400, 320, {
+export const CARD_STYLE_AS_FIGMA = node("セクション", 0, 0, 400, 320, {
 	children: [
 		node("カード", 40, 30, 320, 260, {
 			children: [
@@ -58,8 +57,7 @@ export type Sample = {
 	title: string;
 	html: string;
 	design: string;
-	/** デザインとの違い。design のあとに足す CSS */
-	change: string;
+	cssAddedForActual: string;
 	byImage: Expected;
 	byFigma: Expected | null;
 };
@@ -71,7 +69,7 @@ export const SAMPLES: Sample[] = [
 		...card,
 		id: "same",
 		title: "デザインと同じ",
-		change: "",
+		cssAddedForActual: "",
 		byImage: { verdict: "pass", offsets: [] },
 		byFigma: { verdict: "pass", offsets: [] },
 	},
@@ -79,7 +77,7 @@ export const SAMPLES: Sample[] = [
 		...card,
 		id: "button-right-3px",
 		title: "ボタンが右に 3px ずれている",
-		change: "#button { left: 23px }",
+		cssAddedForActual: "#button { left: 23px }",
 		byImage: { verdict: "fail", offsets: ["#button: 左辺が右へ 3px、右辺が右へ 3px", "#button の文字: 左辺が右へ 3px、右辺が右へ 3px"] },
 		byFigma: { verdict: "fail", offsets: ["ボタン: 左辺が右へ 3px、右辺が右へ 3px"] },
 	},
@@ -87,7 +85,7 @@ export const SAMPLES: Sample[] = [
 		...card,
 		id: "card-wider-2px",
 		title: "カードの幅が 2px 広い",
-		change: "#card { width: 322px }",
+		cssAddedForActual: "#card { width: 322px }",
 		byImage: { verdict: "fail", offsets: ["#card: 右辺が右へ 2px"] },
 		byFigma: { verdict: "fail", offsets: ["カード: 右辺が右へ 2px"] },
 	},
@@ -95,7 +93,7 @@ export const SAMPLES: Sample[] = [
 		...card,
 		id: "title-down-2px",
 		title: "文字が下に 2px ずれている",
-		change: "#title { top: 128px }",
+		cssAddedForActual: "#title { top: 128px }",
 		byImage: { verdict: "fail", offsets: ["#title の文字: 上辺が下へ 2px、下辺が下へ 2px"] },
 		byFigma: { verdict: "fail", offsets: ["見出し: 上辺が下へ 2px、下辺が下へ 2px"] },
 	},
@@ -103,7 +101,7 @@ export const SAMPLES: Sample[] = [
 		...card,
 		id: "button-color",
 		title: "ボタンの色だけが違う",
-		change: "#button { background: #1f9d55 }",
+		cssAddedForActual: "#button { background: #1f9d55 }",
 		byImage: { verdict: "fail", offsets: [] },
 		byFigma: { verdict: "fail", offsets: [] },
 	},
@@ -112,7 +110,7 @@ export const SAMPLES: Sample[] = [
 		title: "写真 1 枚が全面を占める",
 		html: FULL_PHOTO_PAGE,
 		design: FULL_PHOTO_STYLE,
-		change: "",
+		cssAddedForActual: "",
 		byImage: { verdict: "unmeasurable", offsets: [] },
 		byFigma: null,
 	},

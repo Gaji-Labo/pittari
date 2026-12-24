@@ -8,7 +8,6 @@ export const SIDES = ["left", "right", "top", "bottom"] as const satisfies reado
 
 type Subject = { name: string; kind: "box" | "text" };
 
-/** offset は「実装 − デザイン」の CSS px。右と下が正 */
 export type Measurement =
 	| (Subject & { status: "measured"; side: Side; offset: number })
 	| (Subject & { status: "not-found"; side: Side })

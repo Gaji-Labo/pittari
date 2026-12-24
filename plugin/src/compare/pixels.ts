@@ -4,12 +4,9 @@ import type { Image, Rect } from "./types.ts";
 type Area = Rect & { count: number };
 
 export type PixelDifference = {
-	/** 比べた画素が 1 つも無ければ null */
 	ratio: number | null;
 	count: number;
-	/** 違う画素の多い順 */
 	areas: Area[];
-	/** 画素ごとに、違えば 1。寸法は 2 枚の画像の大きいほうに合わせる */
 	map: { width: number; height: number; different: Uint8Array };
 };
 
@@ -67,7 +64,6 @@ function copyPixel(image: Image, x: number, y: number, target: Uint8Array, index
 	target.set(image.data.subarray(from, from + 4), index * 4);
 }
 
-/** 違う画素を CELL 四方の升目で数え、隣り合う升目を 1 つの場所にまとめる。範囲は升目ではなく、違う画素に合わせる */
 function groupAreas(different: Uint8Array, width: number, height: number): Area[] {
 	const columns = Math.ceil(width / CELL);
 	const cells = new Map<number, Cell>();

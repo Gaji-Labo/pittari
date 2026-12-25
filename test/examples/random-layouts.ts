@@ -171,7 +171,9 @@ function toHtml(box: LayoutBox): string {
 	return `<div id="${box.id}">${box.text ?? ""}${box.children.map(toHtml).join("")}</div>`;
 }
 
-function toFigma(box: LayoutBox): FigmaNode {
+type FigmaSource = { name: string; rect: Rect; text: string | null; children: FigmaSource[] };
+
+export function toFigma(box: FigmaSource): FigmaNode {
 	return { name: box.name, ...box.rect, ...(box.text ? { text: box.text } : {}), children: box.children.map(toFigma) };
 }
 

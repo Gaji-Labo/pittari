@@ -1,6 +1,6 @@
 import type { PageElement } from "../../plugin/src/capture/collect-elements.ts";
 import { type FigmaNode, placedNodes } from "../../plugin/src/compare/figma.ts";
-import type { Measurement, Rect, Side, Verdict } from "../../plugin/src/compare/types.ts";
+import { type Measurement, type Rect, type Side, SIDES, type Verdict } from "../../plugin/src/compare/types.ts";
 import { isWithin } from "../../plugin/src/compare/verdict.ts";
 import { SIDE_NAMES } from "../../plugin/src/report/text.ts";
 import type { PlantedShift } from "./examples.ts";
@@ -81,12 +81,21 @@ function fromNewMeasurements(measurements: Measurement[], tolerance: number, rec
 }
 
 export function newByImage(actualElements: PageElement[], measurements: Measurement[], tolerance: number): Report[] {
+	const textLineOf = textLineFinder(actualElements, measurements);
 	return fromNewMeasurements(measurements, tolerance, (m) => {
-		const element = actualElements.find((e) => e.name === m.name);
-		if (!element) return null;
-		const rect = m.kind === "text" ? union(element.textLines) : element.box;
-		return rect && { rect, placedIn: "actual" };
+		const rect = m.kind === "text" ? textLineOf(m) : actualElements.find((e) => e.name === m.name)?.box;
+		return rect ? { rect, placedIn: "actual" } : null;
 	});
+}
+
+/** 新版は、要素の文字を上の行から順に、1 行につき 4 辺ずつ出す */
+function textLineFinder(elements: PageElement[], measurements: Measurement[]): (m: Measurement) => Rect | undefined {
+	const lines = new Map<Measurement, Rect | undefined>();
+	for (const { name, textLines } of elements) {
+		const ofElement = measurements.filter((m) => m.name === name && m.kind === "text");
+		for (const [i, m] of ofElement.entries()) lines.set(m, textLines[Math.floor(i / SIDES.length)]);
+	}
+	return (m) => lines.get(m);
 }
 
 export function newByFigma(figma: FigmaNode, measurements: Measurement[], tolerance: number): Report[] {
@@ -127,18 +136,20 @@ export function oldLayoutReports(results: OldLayout[], tolerance: number): Repor
 	});
 }
 
-type Truth = { kind: Kind | null; side: Side; offset: number; edge: EdgeLine; label: string };
+/** 複数行の文字は、旧版が全部の行をまとめた範囲で、新版が 1 行ずつ報告するので、どちらの位置の報告も正解とする */
+type Truth = { kind: Kind | null; side: Side; offset: number; edges: EdgeLine[]; label: string };
 
 export function truths(planted: PlantedShift[], method: Method, designElements: PageElement[]): Truth[] {
 	return planted.flatMap(({ element: name, kinds, side, offset }): Truth[] => {
 		const element = designElements.find((e) => e.name === name);
 		if (!element) throw new Error(`正解の要素 ${name} がデザイン版のページに無い`);
 		const amount = `${offset > 0 ? "+" : ""}${offset}px`;
-		if (method === "figma") return [{ kind: null, side, offset, edge: edgeLine(element.box, side, 0), label: `${name} ${SIDE_NAMES[side]} ${amount}` }];
+		if (method === "figma") return [{ kind: null, side, offset, edges: [edgeLine(element.box, side, 0)], label: `${name} ${SIDE_NAMES[side]} ${amount}` }];
 		return kinds.map((kind) => {
-			const rect = kind === "text" ? union(element.textLines) : element.box;
-			if (!rect) throw new Error(`正解の要素 ${name} に文字が無い`);
-			return { kind, side, offset, edge: edgeLine(rect, side, 0), label: `${name} ${KIND_NAMES[kind]} ${SIDE_NAMES[side]} ${amount}` };
+			const whole = kind === "text" ? union(element.textLines) : element.box;
+			if (!whole) throw new Error(`正解の要素 ${name} に文字が無い`);
+			const rects = kind === "text" ? [whole, ...element.textLines] : [whole];
+			return { kind, side, offset, edges: rects.map((rect) => edgeLine(rect, side, 0)), label: `${name} ${KIND_NAMES[kind]} ${SIDE_NAMES[side]} ${amount}` };
 		});
 	});
 }
@@ -147,15 +158,12 @@ function overlaps([a1, a2]: [number, number], [b1, b2]: [number, number]): boole
 	return Math.min(a2, b2) > Math.max(a1, b1);
 }
 
-function hits(truth: Truth, report: Report): boolean {
+function hits(truth: Truth, { kind, side, edge, offset }: Report): boolean {
+	if (side !== truth.side || (truth.kind !== null && kind !== truth.kind) || edge === null || offset === null) return false;
+	const margin = SAME_EDGE_MARGIN_CSS_PX[truth.kind ?? "box"];
 	return (
-		report.side === truth.side &&
-		(truth.kind === null || report.kind === truth.kind) &&
-		report.edge !== null &&
-		Math.abs(report.edge.position - truth.edge.position) <= SAME_EDGE_MARGIN_CSS_PX[truth.kind ?? "box"] &&
-		overlaps(report.edge.along, truth.edge.along) &&
-		report.offset !== null &&
-		Math.abs(report.offset - truth.offset) <= SAME_OFFSET_MARGIN_CSS_PX
+		Math.abs(offset - truth.offset) <= SAME_OFFSET_MARGIN_CSS_PX &&
+		truth.edges.some(({ position, along }) => Math.abs(edge.position - position) <= margin && overlaps(edge.along, along))
 	);
 }
 

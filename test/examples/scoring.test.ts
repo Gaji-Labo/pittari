@@ -1,6 +1,7 @@
 import { describe, test } from "vitest";
 import assert from "node:assert/strict";
 import type { PageElement } from "../../plugin/src/capture/collect-elements.ts";
+import { type Measurement, type Side, SIDES } from "../../plugin/src/compare/types.ts";
 import { newByImage, oldEdgeReports, type Report, type Score, score, shortfalls, truths } from "./scoring.ts";
 
 type OldEdge = Parameters<typeof oldEdgeReports>[0][number];
@@ -61,4 +62,42 @@ test("字の右の余白が 2.5px あっても、旧版が正しく測った文�
 	const reports = oldEdgeReports([oldLeftEdge({ kind: "text", side: "right", positionCssPx: 142 + 3 - 2.5, rangeCssPx: [101, 113], delta: 3 })]);
 	const result = score({ verdict: "fail", pixelRatio: 0, reports }, expected, "fail");
 	assert.deepEqual([result.found, result.extra.length], [1, 0]);
+});
+
+describe("複数行の文字", () => {
+	const LINES = [
+		{ x: 100, y: 100, width: 140, height: 14 },
+		{ x: 100, y: 124, width: 140, height: 14 },
+		{ x: 100, y: 148, width: 70, height: 14 },
+	];
+	const paragraph = (dx: number, dy: number): PageElement => ({
+		...textElement("#p", 100, 140),
+		textLines: LINES.map((line) => ({ ...line, x: line.x + dx, y: line.y + dy })),
+	});
+	const everyLine = (offsets: Record<Side, number>): Measurement[] =>
+		LINES.flatMap(() => SIDES.map((side) => ({ name: "#p", kind: "text", status: "measured", side, offset: offsets[side] })));
+
+	test.for([
+		{ direction: "右", dx: 3, dy: 0, sides: ["left", "right"] },
+		{ direction: "下", dx: 0, dy: 3, sides: ["top", "bottom"] },
+	] as const)("$direction へずれた文字を 1 行ずつ報告しても、どの行の報告も誤りと数えない", ({ dx, dy, sides }) => {
+		const expected = truths(sides.map((side) => ({ element: "#p", kinds: ["text"], side, offset: 3 })), "image", [paragraph(0, 0)]);
+		const reports = newByImage([paragraph(dx, dy)], everyLine({ left: dx, right: dx, top: dy, bottom: dy }), 1);
+		const result = score({ verdict: "fail", pixelRatio: 0, reports }, expected, "fail");
+		assert.equal(reports.length, 6);
+		assert.deepEqual([result.missed, result.extra], [[], []]);
+	});
+
+	test("全部の行をまとめた範囲で報告しても、見つけたと数える", () => {
+		const expected = truths([{ element: "#p", kinds: ["text"], side: "bottom", offset: 3 }], "image", [paragraph(0, 0)]);
+		const reports = oldEdgeReports([oldLeftEdge({ kind: "text", side: "bottom", positionCssPx: 165, rangeCssPx: [101, 239], delta: 3 })]);
+		assert.equal(score({ verdict: "fail", pixelRatio: 0, reports }, expected, "fail").found, 1);
+	});
+
+	test("1 行だけの誤った報告は、その行の位置で 1 件に数える", () => {
+		const measurements = everyLine({ left: 0, right: 0, top: 0, bottom: 0 });
+		measurements[1 * SIDES.length + SIDES.indexOf("top")] = { name: "#p", kind: "text", status: "not-found", side: "top" };
+		const reports = newByImage([paragraph(0, 0)], measurements, 1);
+		assert.deepEqual(reports.map((r) => r.edge?.position), [124]);
+	});
 });

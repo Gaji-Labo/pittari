@@ -6,6 +6,7 @@ import { withCapture } from "../../plugin/src/capture/capture.ts";
 import type { PageElement } from "../../plugin/src/capture/collect-elements.ts";
 import { judge } from "../../plugin/src/compare/verdict.ts";
 import { encodePng } from "../../plugin/src/report/png.ts";
+import { CONDITION_CASES } from "./condition-samples.ts";
 import { PAGE_SIZE, SAMPLES } from "./examples.ts";
 import { LIMITS, measureSample, SELECTOR } from "./measure-sample.ts";
 import { randomCases } from "./random-layouts.ts";
@@ -29,7 +30,12 @@ const fixedCases: CompareCase[] = SAMPLES.map((sample) => ({
 	...sample,
 	verdicts: { image: sample.byImage.verdict, figma: sample.byFigma?.verdict ?? null },
 }));
-const cases = [...fixedCases, ...randomCases(seed, count)];
+const groups: { name: string; cases: CompareCase[]; alwaysShown: boolean }[] = [
+	{ name: "固定の見本", cases: fixedCases, alwaysShown: true },
+	{ name: "条件ごとの見本", cases: CONDITION_CASES, alwaysShown: true },
+	{ name: `ランダムな見本（種 ${seed}〜${seed + count - 1}）`, cases: randomCases(seed, count), alwaysShown: false },
+];
+const cases = groups.flatMap((group) => group.cases);
 
 type Pair = { old: Score; new: Score };
 type CaseResult = { id: string; title: string; scores: Partial<Record<Method, Pair>> };
@@ -87,18 +93,18 @@ writeFileSync(`${OUTPUT}results.json`, JSON.stringify({ seed, count, results }, 
 
 const percent = (ratio: number | null) => (ratio === null ? "—" : `${(ratio * 100).toFixed(2)}%`);
 const hasTrouble = (s: Score) => !s.verdictCorrect || s.missed.length > 0 || s.extra.length > 0 || s.error !== undefined;
-const fixedIds = new Set(fixedCases.map((c) => c.id));
 const newWorse: string[] = [];
 const oldWorse: string[] = [];
 const oldFailures: string[] = [];
-const totals = Object.fromEntries(
-	METHODS.flatMap((method) => VERSIONS.map(([version]) => [`${method}-${version}`, { cases: 0, correct: 0, found: 0, planted: 0, extra: 0 }])),
+const totals = groups.map(() =>
+	Object.fromEntries(METHODS.flatMap((method) => VERSIONS.map(([version]) => [`${method}-${version}`, { cases: 0, correct: 0, found: 0, planted: 0, extra: 0 }]))),
 );
 
 for (const { id, title, scores } of results) {
 	const pairs = Object.entries(scores) as [Method, Pair][];
-	const show = fixedIds.has(id) || pairs.some(([, pair]) => hasTrouble(pair.old) || hasTrouble(pair.new));
-	if (show) console.log(`\n■ ${title}${fixedIds.has(id) ? "" : `（${OUTPUT}pages/${id}-design.html）`}`);
+	const groupIndex = groups.findIndex((group) => group.cases.some((c) => c.id === id));
+	const show = groups[groupIndex]!.alwaysShown || pairs.some(([, pair]) => hasTrouble(pair.old) || hasTrouble(pair.new));
+	if (show) console.log(`\n■ ${title}（${OUTPUT}pages/${id}-design.html）`);
 	for (const [method, pair] of pairs) {
 		if (pair.old.error !== undefined) {
 			oldFailures.push(`${id} ${METHOD_NAMES[method]}`);
@@ -107,7 +113,7 @@ for (const { id, title, scores } of results) {
 		}
 		for (const [version, name] of VERSIONS) {
 			const s = pair[version];
-			const total = totals[`${method}-${version}`]!;
+			const total = totals[groupIndex]![`${method}-${version}`]!;
 			total.cases++;
 			total.correct += s.verdictCorrect ? 1 : 0;
 			total.found += s.found;
@@ -132,11 +138,14 @@ for (const { id, title, scores } of results) {
 	}
 }
 
-console.log(`\n■ 集計（固定の見本 ${fixedCases.length} 件 ＋ ランダム ${count} 件、種 ${seed}〜${seed + count - 1}）`);
-for (const method of METHODS) {
-	for (const [version, name] of VERSIONS) {
-		const t = totals[`${method}-${version}`]!;
-		console.log(`  ${METHOD_NAMES[method]} ${name}: 合否が正しい ${t.correct}/${t.cases} 件　見つけたずれ ${t.found}/${t.planted} 件　正解に無い報告 ${t.extra} 件`);
+console.log("\n■ 集計");
+for (const [i, group] of groups.entries()) {
+	console.log(`  ${group.name} ${group.cases.length} 件`);
+	for (const method of METHODS) {
+		for (const [version, name] of VERSIONS) {
+			const t = totals[i]![`${method}-${version}`]!;
+			console.log(`    ${METHOD_NAMES[method]} ${name}: 合否が正しい ${t.correct}/${t.cases} 件　見つけたずれ ${t.found}/${t.planted} 件　正解に無い報告 ${t.extra} 件`);
+		}
 	}
 }
 console.log(`  新版が劣るところ: ${newWorse.length} か所${newWorse.length ? `\n${newWorse.map((line) => `    ${line}`).join("\n")}` : ""}`);

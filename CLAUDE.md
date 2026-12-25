@@ -1,3 +1,7 @@
+## 検証
+
+コードを変更したら `npm run check` を通す。
+
 ## Agent skills
 
 ### Issue tracker

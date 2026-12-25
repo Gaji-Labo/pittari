@@ -11,7 +11,7 @@ describe("条件ごとの見本", () => {
 	});
 
 	test("どの条件にも、ずらしていない見本と、ずらした見本がある", () => {
-		for (const condition of ["multi-line", "image", "shadow", "translucent", "nested"]) {
+		for (const condition of ["multi-line", "image", "shadow", "translucent", "gradient", "nested"]) {
 			const cases = CONDITION_CASES.filter((c) => c.id.startsWith(condition));
 			assert.ok(cases.some((c) => c.planted.length === 0 && c.cssAddedForActual === "" && c.verdicts.image === "pass"), condition);
 			assert.ok(cases.some((c) => c.planted.length > 0 && c.cssAddedForActual !== "" && c.verdicts.image === "fail"), condition);

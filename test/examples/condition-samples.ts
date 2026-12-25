@@ -66,12 +66,20 @@ const CONDITIONS: Condition[] = [
 	{
 		id: "translucent",
 		name: "半透明の要素",
-		root: part("photo", "写真", [40, 50, 320, 200], "background: linear-gradient(120deg, #7fb069, #2f6b3a)", {
+		root: part("panel", "パネル", [40, 50, 320, 200], "background: #7fb069", {
 			children: [
 				part("band", "帯", [20, 120, 200, 50], "background: rgb(0 0 0 / 0.5); padding-left: 20px; font: 14px/50px sans-serif; color: #fff", { text: "季節の特集" }),
 			],
 		}),
 		moves: [{ target: "band", by: { axis: "x", offset: 4 } }],
+	},
+	{
+		id: "gradient",
+		name: "グラデーションの上の文字",
+		root: part("panel", "パネル", [40, 50, 320, 200], "background: linear-gradient(120deg, #7fb069, #2f6b3a)", {
+			children: [part("text", "見出し", [40, 133, 160, 24], "font: 14px/24px sans-serif; color: #fff", { text: "季節の特集" })],
+		}),
+		moves: [{ target: "text", by: { axis: "x", offset: 4 } }],
 	},
 	{
 		id: "nested",

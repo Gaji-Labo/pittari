@@ -1,7 +1,5 @@
 // Chrome を起動するので、サンドボックスの外で実行する
 import { mkdirSync, writeFileSync } from "node:fs";
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
 import { isDeepStrictEqual } from "node:util";
 import { withCapture } from "../../plugin/src/capture/capture.ts";
 import { measureByFigma } from "../../plugin/src/compare/figma.ts";
@@ -12,6 +10,7 @@ import { judge } from "../../plugin/src/compare/verdict.ts";
 import { drawDifference, encodePng, joinHorizontally } from "../../plugin/src/report/png.ts";
 import { describeOffsets, describePixels } from "../../plugin/src/report/text.ts";
 import { CARD_STYLE_AS_FIGMA, PAGE_SIZE, SAMPLES } from "./examples.ts";
+import { startSampleServer } from "./server.ts";
 
 const LIMITS = { offset: 1, pixelRatio: 0.02 };
 const SCALE = 2;
@@ -33,19 +32,7 @@ function evaluate(measurements: Measurement[], pixelRatio: number | null, expect
 type Evaluation = ReturnType<typeof evaluate>;
 type SampleResult = { id: string; title: string; change: string; pixels: string[]; byImage: Evaluation; byFigma: Evaluation | null };
 
-const server = createServer((request, response) => {
-	const [, id, version] = (request.url ?? "").split("/");
-	const sample = SAMPLES.find((s) => s.id === id);
-	if (!sample) {
-		response.writeHead(404).end();
-		return;
-	}
-	const style = version === "design" ? sample.design : sample.design + sample.cssAddedForActual;
-	response.setHeader("content-type", "text/html; charset=utf-8");
-	response.end(`<!doctype html><html lang="ja"><meta charset="utf-8"><style>body { margin: 0 } ${style}</style>${sample.html}</html>`);
-});
-await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+const { origin, close } = await startSampleServer();
 mkdirSync(OUTPUT, { recursive: true });
 
 const results: SampleResult[] = [];
@@ -72,7 +59,7 @@ try {
 		}
 	});
 } finally {
-	server.close();
+	close();
 }
 
 writeFileSync(new URL("results.json", OUTPUT), JSON.stringify(results, null, "\t"));

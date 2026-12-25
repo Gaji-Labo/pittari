@@ -1,0 +1,26 @@
+name: mutation
+
+on:
+  pull_request:
+    paths:
+      - "plugin/src/**"
+      - "test/**/*.ts"
+
+permissions:
+  contents: read
+
+jobs:
+  mutation:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      # pull_request で取り出すのは base と PR のマージコミットなので、2 階層取れば HEAD^1 が base になる
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --prefix plugin
+      - run: npm ci
+      - run: npm run mutation -- --since HEAD^1 --include-test-changes --time-budget 600

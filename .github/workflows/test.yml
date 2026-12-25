@@ -19,4 +19,8 @@ jobs:
       - run: node --test "test/*.test.mjs" "test/modules/*.test.mjs"
       # GitHub のランナーには Chrome が入っているので、e2e のテストの前に Chrome を入れる手順は置かない
       - run: npm ci --prefix plugin
+      # 新しい計算のテストは plugin の pixelmatch を使うので、plugin の依存を入れてから流す
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
       - run: node --test "test/e2e/*.test.mjs"

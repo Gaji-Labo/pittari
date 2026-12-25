@@ -8,7 +8,8 @@
 		"test": "vitest run --reporter=verbose",
 		"test:legacy": "node --test \"test/*.test.mjs\" \"test/modules/*.test.mjs\"",
 		"examples": "node test/examples/run.ts",
-		"mutation": "mutator"
+		"mutation": "mutator",
+		"examples:compare": "node test/examples/compare-versions.ts"
 	},
 	"devDependencies": {
 		"@mizchi/mutator": "^0.5.9",

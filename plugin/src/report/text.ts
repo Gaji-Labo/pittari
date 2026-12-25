@@ -2,7 +2,7 @@ import type { PixelDifference } from "../compare/pixels.ts";
 import type { Measurement, Side } from "../compare/types.ts";
 import { isWithin, type Limits } from "../compare/verdict.ts";
 
-const SIDE_NAMES: Record<Side, string> = { left: "左辺", right: "右辺", top: "上辺", bottom: "下辺" };
+export const SIDE_NAMES: Record<Side, string> = { left: "左辺", right: "右辺", top: "上辺", bottom: "下辺" };
 
 function direction(side: Side, offset: number): string {
 	const horizontal = side === "left" || side === "right";

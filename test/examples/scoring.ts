@@ -20,7 +20,7 @@ export type CompareCase = SamplePage & {
 type EdgeLine = { position: number; along: [number, number] };
 
 /** 新旧の出力を揃えた形。offset が null なのは、デザインに対応する辺が見つからないとき */
-export type Report = { kind: Kind; side: Side | null; edge: EdgeLine | null; offset: number | null; label: string };
+export type Report = { name: string; kind: Kind; side: Side | null; edge: EdgeLine | null; offset: number | null; label: string };
 
 export type Outcome = { verdict: Verdict | "error"; pixelRatio: number | null; reports: Report[]; error?: string };
 
@@ -30,13 +30,13 @@ export type Score = {
 	found: number;
 	planted: number;
 	missed: string[];
-	extra: string[];
+	extra: Report[];
 	pixelRatio: number | null;
 	error?: string;
 };
 
-/** 旧版は文字の辺を、DOM の文字の範囲から 1px 外に広げて出す */
-const SAME_EDGE_MARGIN_CSS_PX: Record<Kind, number> = { box: 1, text: 2 };
+/** 旧版は文字の辺を、DOM の文字の範囲ではなく字が描かれた範囲で出すので、字の余白（「カート」の右側で 2.5px）の分だけ広げる */
+const SAME_EDGE_MARGIN_CSS_PX: Record<Kind, number> = { box: 1, text: 3 };
 const SAME_OFFSET_MARGIN_CSS_PX = 0.5;
 
 const KIND_NAMES: Record<Kind, string> = { box: "箱", text: "文字" };
@@ -71,12 +71,12 @@ function fromNewMeasurements(measurements: Measurement[], tolerance: number, rec
 		if (m.status === "measured" && isWithin(m.offset, tolerance)) return [];
 		if (m.status === "no-match" || m.status === "ambiguous") {
 			const problem = m.status === "no-match" ? "対応する要素が無い" : "対応する要素を絞れない";
-			return [{ kind: m.kind, side: null, edge: null, offset: null, label: describeReport(m.kind, m.name, null, null, problem) }];
+			return [{ name: m.name, kind: m.kind, side: null, edge: null, offset: null, label: describeReport(m.kind, m.name, null, null, problem) }];
 		}
 		const found = rectOf(m);
 		const offset = m.status === "measured" ? m.offset : null;
 		const edge = found && edgeLine(found.rect, m.side, found.placedIn === "actual" ? (offset ?? 0) : 0);
-		return [{ kind: m.kind, side: m.side, edge, offset, label: describeReport(m.kind, m.name, m.side, offset) }];
+		return [{ name: m.name, kind: m.kind, side: m.side, edge, offset, label: describeReport(m.kind, m.name, m.side, offset) }];
 	});
 }
 
@@ -104,6 +104,7 @@ export function oldEdgeReports(edges: OldEdge[]): Report[] {
 	return edges
 		.filter((edge) => edge.status === "ずれ")
 		.map((edge) => ({
+			name: edge.elements[0] ?? "",
 			kind: edge.kind,
 			side: edge.side,
 			edge: { position: edge.positionCssPx - (edge.delta ?? 0), along: edge.rangeCssPx },
@@ -117,12 +118,12 @@ export function oldLayoutReports(results: OldLayout[], tolerance: number): Repor
 		if (result.status === "OK") return [];
 		const { node, delta } = result;
 		if (delta === null || result.status !== "ずれ") {
-			return [{ kind: "box", side: null, edge: null, offset: null, label: describeReport("box", node.name, null, null, result.status) }];
+			return [{ name: node.name, kind: "box", side: null, edge: null, offset: null, label: describeReport("box", node.name, null, null, result.status) }];
 		}
 		const offsets: Record<Side, number> = { left: delta.x, right: delta.x + delta.width, top: delta.y, bottom: delta.y + delta.height };
 		return (Object.entries(offsets) as [Side, number][])
 			.filter(([, offset]) => !isWithin(offset, tolerance))
-			.map(([side, offset]) => ({ kind: "box", side, edge: edgeLine(node, side, 0), offset, label: describeReport("box", node.name, side, offset) }));
+			.map(([side, offset]) => ({ name: node.name, kind: "box", side, edge: edgeLine(node, side, 0), offset, label: describeReport("box", node.name, side, offset) }));
 	});
 }
 
@@ -158,10 +159,11 @@ function hits(truth: Truth, report: Report): boolean {
 	);
 }
 
-/** 旧版は同じ位置の辺を 1 本にまとめ、新版は要素ごとに報告するので、同じ位置・同じ量の報告は 1 件に数える */
+/** 旧版は位置と範囲が同じ辺を 1 本にまとめ、新版は要素ごとに報告するので、位置・範囲・量が同じ報告は 1 件に数える */
 function distinctReports(reports: Report[]): Report[] {
 	const half = (value: number) => Math.round(value * 2) / 2;
-	const keyOf = (r: Report) => (r.edge && r.side && r.offset !== null ? `${r.kind}|${r.side}|${half(r.edge.position)}|${half(r.offset)}` : r.label);
+	const keyOf = ({ kind, side, edge, offset, label }: Report) =>
+		edge ? [kind, side, half(edge.position), ...edge.along.map(half), offset === null ? "not-found" : half(offset)].join("|") : label;
 	return [...new Map(reports.map((r) => [keyOf(r), r])).values()];
 }
 
@@ -174,17 +176,28 @@ export function score(outcome: Outcome, expected: Truth[], verdict: Verdict): Sc
 		found: expected.length - missed.length,
 		planted: expected.length,
 		missed: missed.map((truth) => truth.label),
-		extra: extra.map((report) => report.label),
+		extra,
 		pixelRatio: outcome.pixelRatio,
 		...(outcome.error ? { error: outcome.error } : {}),
 	};
+}
+
+function positionInActual(edge: EdgeLine, offset: number | null): number {
+	return edge.position + (offset ?? 0);
+}
+
+function isSamePlace(a: Report, b: Report): boolean {
+	if (a.kind !== b.kind || a.side !== b.side) return false;
+	if (!a.edge || !b.edge) return a.edge === b.edge && a.name === b.name;
+	const distance = Math.abs(positionInActual(a.edge, a.offset) - positionInActual(b.edge, b.offset));
+	return distance <= SAME_EDGE_MARGIN_CSS_PX[a.kind] && overlaps(a.edge.along, b.edge.along);
 }
 
 /** worse が better より劣るところ。見本の正解に照らして判断する */
 export function shortfalls(worse: Score, better: Score): string[] {
 	const found: string[] = [];
 	if (better.verdictCorrect && !worse.verdictCorrect) found.push(`合否を誤る（${worse.verdict}）`);
-	if (worse.found < better.found) found.push(`見つけたずれが少ない（${worse.found} 件 / ${better.found} 件）`);
-	if (worse.extra.length > better.extra.length) found.push(`正解に無い報告が多い（${worse.extra.length} 件 / ${better.extra.length} 件）`);
+	for (const line of worse.missed) if (!better.missed.includes(line)) found.push(`相手が見つけたずれを見落とす（${line}）`);
+	for (const report of worse.extra) if (!better.extra.some((other) => isSamePlace(report, other))) found.push(`相手に無い誤った報告を出す（${report.label}）`);
 	return found;
 }

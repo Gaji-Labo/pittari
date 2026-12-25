@@ -90,6 +90,7 @@ const hasTrouble = (s: Score) => !s.verdictCorrect || s.missed.length > 0 || s.e
 const fixedIds = new Set(fixedCases.map((c) => c.id));
 const newWorse: string[] = [];
 const oldWorse: string[] = [];
+const oldFailures: string[] = [];
 const totals = Object.fromEntries(
 	METHODS.flatMap((method) => VERSIONS.map(([version]) => [`${method}-${version}`, { cases: 0, correct: 0, found: 0, planted: 0, extra: 0 }])),
 );
@@ -99,6 +100,11 @@ for (const { id, title, scores } of results) {
 	const show = fixedIds.has(id) || pairs.some(([, pair]) => hasTrouble(pair.old) || hasTrouble(pair.new));
 	if (show) console.log(`\n■ ${title}${fixedIds.has(id) ? "" : `（${OUTPUT}pages/${id}-design.html）`}`);
 	for (const [method, pair] of pairs) {
+		if (pair.old.error !== undefined) {
+			oldFailures.push(`${id} ${METHOD_NAMES[method]}`);
+			console.log(`  ${METHOD_NAMES[method]}: 旧版の実行に失敗したので比べない: ${pair.old.error}`);
+			continue;
+		}
 		for (const [version, name] of VERSIONS) {
 			const s = pair[version];
 			const total = totals[`${method}-${version}`]!;
@@ -113,8 +119,7 @@ for (const { id, title, scores } of results) {
 				`  ${METHOD_NAMES[method]} ${name}: ${mark} ${s.verdict}　ずれ ${s.found}/${s.planted} 件　正解に無い報告 ${s.extra.length} 件　画素の差分 ${percent(s.pixelRatio)}`,
 			);
 			for (const line of s.missed) console.log(`      見落とし: ${line}`);
-			for (const line of s.extra) console.log(`      正解に無い報告: ${line}`);
-			if (s.error) console.log(`      実行に失敗: ${s.error}`);
+			for (const { label } of s.extra) console.log(`      正解に無い報告: ${label}`);
 		}
 		for (const line of shortfalls(pair.new, pair.old)) {
 			newWorse.push(`${id} ${METHOD_NAMES[method]}: ${line}`);
@@ -136,6 +141,7 @@ for (const method of METHODS) {
 }
 console.log(`  新版が劣るところ: ${newWorse.length} か所${newWorse.length ? `\n${newWorse.map((line) => `    ${line}`).join("\n")}` : ""}`);
 console.log(`  旧版が劣るところ: ${oldWorse.length} か所${oldWorse.length ? `\n${oldWorse.map((line) => `    ${line}`).join("\n")}` : ""}`);
+console.log(`  旧版の実行に失敗して比べられなかったもの: ${oldFailures.length} 件${oldFailures.length ? `\n${oldFailures.map((line) => `    ${line}`).join("\n")}` : ""}`);
 console.log(`  所要時間: ${Math.round((Date.now() - startedAt) / 1000)} 秒`);
 console.log(`結果: ${OUTPUT}results.json`);
-if (newWorse.length > 0) process.exitCode = 1;
+if (newWorse.length > 0 || oldFailures.length > 0) process.exitCode = 1;

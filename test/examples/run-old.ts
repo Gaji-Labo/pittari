@@ -34,6 +34,7 @@ type OldRun = {
 export function runOld({ project, origin, selector, size, limits }: OldRun, sample: CompareCase, designPath: string, method: Method): Promise<Outcome> {
 	const out = `${sample.id}-${method}`;
 	const resultsDir = `${project}.design-diff/${out}/`;
+	mkdirSync(project, { recursive: true });
 	rmSync(resultsDir, { recursive: true, force: true });
 	const figmaInputs: string[] = [];
 	if (method === "figma" && sample.figma) {

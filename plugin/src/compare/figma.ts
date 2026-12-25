@@ -10,7 +10,12 @@ export type DomElement = { name: string; text: string; box: Rect; textBox?: Rect
 type Candidate = { element: DomElement; box: Rect; distance: number };
 
 export function measureByFigma(root: FigmaNode, elements: DomElement[], tolerance: number): Measurement[] {
-	return flatten({ ...root, x: 0, y: 0 }, 0, 0).flatMap((node) => measureNode(node, elements, tolerance));
+	return placedNodes(root).flatMap((node) => measureNode(node, elements, tolerance));
+}
+
+/** 返すノードの x と y は root の左上からの位置 */
+export function placedNodes(root: FigmaNode): FigmaNode[] {
+	return flatten({ ...root, x: 0, y: 0 }, 0, 0);
 }
 
 function flatten(node: FigmaNode, parentX: number, parentY: number): FigmaNode[] {

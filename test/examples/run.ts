@@ -2,21 +2,15 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 import { withCapture } from "../../plugin/src/capture/capture.ts";
-import { measureByFigma } from "../../plugin/src/compare/figma.ts";
-import { measureByImage } from "../../plugin/src/compare/image.ts";
-import { comparePixels } from "../../plugin/src/compare/pixels.ts";
 import type { Measurement } from "../../plugin/src/compare/types.ts";
 import { judge } from "../../plugin/src/compare/verdict.ts";
 import { drawDifference, encodePng, joinHorizontally } from "../../plugin/src/report/png.ts";
 import { describeOffsets, describePixels } from "../../plugin/src/report/text.ts";
-import { CARD_STYLE_AS_FIGMA, PAGE_SIZE, SAMPLES } from "./examples.ts";
+import { type Expected, SAMPLES } from "./examples.ts";
+import { LIMITS, measureSample, SCALE } from "./measure-sample.ts";
 import { startSampleServer } from "./server.ts";
 
-const LIMITS = { offset: 1, pixelRatio: 0.02 };
-const SCALE = 2;
 const OUTPUT = new URL("../../.design-diff/samples/", import.meta.url);
-
-type Expected = { verdict: string; offsets: string[] };
 
 function evaluate(measurements: Measurement[], pixelRatio: number | null, expected: Expected) {
 	const report = { verdict: judge(measurements, pixelRatio, LIMITS), offsets: describeOffsets(measurements, LIMITS) };
@@ -32,17 +26,14 @@ function evaluate(measurements: Measurement[], pixelRatio: number | null, expect
 type Evaluation = ReturnType<typeof evaluate>;
 type SampleResult = { id: string; title: string; change: string; pixels: string[]; byImage: Evaluation; byFigma: Evaluation | null };
 
-const { origin, close } = await startSampleServer();
+const { origin, close } = await startSampleServer(SAMPLES);
 mkdirSync(OUTPUT, { recursive: true });
 
 const results: SampleResult[] = [];
 try {
 	await withCapture({ url: origin }, async (capture) => {
 		for (const sample of SAMPLES) {
-			const page = { selector: "#section", viewport: PAGE_SIZE, scale: SCALE };
-			const design = await capture({ ...page, url: `${origin}/${sample.id}/design` });
-			const actual = await capture({ ...page, url: `${origin}/${sample.id}/actual` });
-			const pixels = comparePixels(design.image, actual.image, []);
+			const { design, actual, pixels, byImage, byFigma } = await measureSample(capture, origin, sample);
 			writeFileSync(
 				new URL(`${sample.id}.png`, OUTPUT),
 				encodePng(joinHorizontally([design.image, actual.image, drawDifference(actual.image, pixels.map)])),
@@ -53,8 +44,8 @@ try {
 				title: sample.title,
 				change: sample.cssAddedForActual,
 				pixels: describePixels(pixels, SCALE),
-				byImage: evaluate(measureByImage(actual.elements, design.image, actual.image, SCALE), pixels.ratio, sample.byImage),
-				byFigma: sample.byFigma && evaluate(measureByFigma(CARD_STYLE_AS_FIGMA, actual.elements, LIMITS.offset), pixels.ratio, sample.byFigma),
+				byImage: evaluate(byImage, pixels.ratio, sample.byImage),
+				byFigma: sample.byFigma && byFigma && evaluate(byFigma, pixels.ratio, sample.byFigma),
 			});
 		}
 	});

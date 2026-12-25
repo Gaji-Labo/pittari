@@ -1,5 +1,5 @@
 import type { FigmaNode } from "../../plugin/src/compare/figma.ts";
-import type { Rect, Side, Verdict } from "../../plugin/src/compare/types.ts";
+import type { Side, Verdict } from "../../plugin/src/compare/types.ts";
 
 export const PAGE_SIZE = { width: 400, height: 320 };
 
@@ -50,17 +50,13 @@ export const CARD_STYLE_AS_FIGMA = node("セクション", 0, 0, 400, 320, {
 	],
 });
 
-type Expected = { verdict: Verdict; offsets: string[] };
+export type Expected = { verdict: Verdict; offsets: string[] };
 
 /**
  * 実装版でずらした辺。新旧どちらの出力の書き方にも寄せない正解として使う。
- * element はデザイン版での要素の範囲（比較対象の左上を原点とする CSS px）。kinds は、画像から測るときにずれが見える縁
+ * element は要素の id を付けた名前（#button など）。kinds は、画像から測るときにずれが見える縁
  */
-export type PlantedShift = { element: Rect; kinds: ("box" | "text")[]; side: Side; offset: number };
-
-const CARD: Rect = { x: 40, y: 30, width: 320, height: 260 };
-const TITLE: Rect = { x: 60, y: 156, width: 280, height: 28 };
-const BUTTON: Rect = { x: 60, y: 230, width: 120, height: 40 };
+export type PlantedShift = { element: string; kinds: ("box" | "text")[]; side: Side; offset: number };
 
 export type Sample = {
 	id: string;
@@ -70,10 +66,11 @@ export type Sample = {
 	cssAddedForActual: string;
 	byImage: Expected;
 	byFigma: Expected | null;
+	figma: FigmaNode | null;
 	planted: PlantedShift[];
 };
 
-const card = { html: CARD_PAGE, design: CARD_STYLE };
+const card = { html: CARD_PAGE, design: CARD_STYLE, figma: CARD_STYLE_AS_FIGMA };
 
 export const SAMPLES: Sample[] = [
 	{
@@ -93,8 +90,8 @@ export const SAMPLES: Sample[] = [
 		byImage: { verdict: "fail", offsets: ["#button: 左辺が右へ 3px、右辺が右へ 3px", "#button の文字: 左辺が右へ 3px、右辺が右へ 3px"] },
 		byFigma: { verdict: "fail", offsets: ["ボタン: 左辺が右へ 3px、右辺が右へ 3px"] },
 		planted: [
-			{ element: BUTTON, kinds: ["box", "text"], side: "left", offset: 3 },
-			{ element: BUTTON, kinds: ["box", "text"], side: "right", offset: 3 },
+			{ element: "#button", kinds: ["box", "text"], side: "left", offset: 3 },
+			{ element: "#button", kinds: ["box", "text"], side: "right", offset: 3 },
 		],
 	},
 	{
@@ -104,7 +101,7 @@ export const SAMPLES: Sample[] = [
 		cssAddedForActual: "#card { width: 322px }",
 		byImage: { verdict: "fail", offsets: ["#card: 右辺が右へ 2px"] },
 		byFigma: { verdict: "fail", offsets: ["カード: 右辺が右へ 2px"] },
-		planted: [{ element: CARD, kinds: ["box"], side: "right", offset: 2 }],
+		planted: [{ element: "#card", kinds: ["box"], side: "right", offset: 2 }],
 	},
 	{
 		...card,
@@ -114,8 +111,8 @@ export const SAMPLES: Sample[] = [
 		byImage: { verdict: "fail", offsets: ["#title の文字: 上辺が下へ 2px、下辺が下へ 2px"] },
 		byFigma: { verdict: "fail", offsets: ["見出し: 上辺が下へ 2px、下辺が下へ 2px"] },
 		planted: [
-			{ element: TITLE, kinds: ["text"], side: "top", offset: 2 },
-			{ element: TITLE, kinds: ["text"], side: "bottom", offset: 2 },
+			{ element: "#title", kinds: ["text"], side: "top", offset: 2 },
+			{ element: "#title", kinds: ["text"], side: "bottom", offset: 2 },
 		],
 	},
 	{
@@ -135,6 +132,7 @@ export const SAMPLES: Sample[] = [
 		cssAddedForActual: "",
 		byImage: { verdict: "unmeasurable", offsets: [] },
 		byFigma: null,
+		figma: null,
 		planted: [],
 	},
 ];

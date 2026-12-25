@@ -6,15 +6,15 @@
 
 ### Issue tracker
 
-Issues are tracked in this repo's GitHub Issues via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+イシューはこのリポジトリの GitHub Issues で管理し、`gh` CLI で操作する。詳細は `docs/agents/issue-tracker.md`。
 
 ### Triage labels
 
-Uses the five default triage labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+既定の triage ラベル 5 つ（`needs-triage`、`needs-info`、`ready-for-agent`、`ready-for-human`、`wontfix`）を使う。詳細は `docs/agents/triage-labels.md`。
 
 ### Domain docs
 
-Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+コンテキストは 1 つ（single-context）で、リポジトリ直下の `GLOSSARY.md` と `docs/adr/` を使う。詳細は `docs/agents/domain.md`。
 
 ## 変更後の確認
 

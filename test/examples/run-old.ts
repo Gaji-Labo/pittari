@@ -23,7 +23,7 @@ export function toMetadataXml(root: FigmaNode): { xml: string; texts: Record<str
 }
 
 type OldRun = {
-	/** 今の版は実行時のカレントディレクトリの .design-diff/ に読み書きするので、リポジトリの .design-diff/ と分ける */
+	/** 旧版は実行時のカレントディレクトリの .design-diff/ に読み書きするので、リポジトリの .design-diff/ と分ける */
 	project: string;
 	origin: string;
 	selector: string;

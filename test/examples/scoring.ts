@@ -35,7 +35,7 @@ export type Score = {
 	error?: string;
 };
 
-/** 今の版は文字の辺を、DOM の文字の範囲から 1px 外に広げて出す */
+/** 旧版は文字の辺を、DOM の文字の範囲から 1px 外に広げて出す */
 const SAME_EDGE_MARGIN_CSS_PX: Record<Kind, number> = { box: 1, text: 2 };
 const SAME_OFFSET_MARGIN_CSS_PX = 0.5;
 
@@ -158,7 +158,7 @@ function hits(truth: Truth, report: Report): boolean {
 	);
 }
 
-/** 今の版は同じ位置の辺を 1 本にまとめ、新しい版は要素ごとに報告するので、同じ位置・同じ量の報告は 1 件に数える */
+/** 旧版は同じ位置の辺を 1 本にまとめ、新版は要素ごとに報告するので、同じ位置・同じ量の報告は 1 件に数える */
 function distinctReports(reports: Report[]): Report[] {
 	const half = (value: number) => Math.round(value * 2) / 2;
 	const keyOf = (r: Report) => (r.edge && r.side && r.offset !== null ? `${r.kind}|${r.side}|${half(r.edge.position)}|${half(r.offset)}` : r.label);

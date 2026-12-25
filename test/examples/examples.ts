@@ -53,7 +53,7 @@ export const CARD_STYLE_AS_FIGMA = node("セクション", 0, 0, 400, 320, {
 export type Expected = { verdict: Verdict; offsets: string[] };
 
 /**
- * 実装版でずらした辺。新旧どちらの出力の書き方にも寄せない正解として使う。
+ * 実装版でずらした辺。
  * element は要素の id を付けた名前（#button など）。kinds は、画像から測るときにずれが見える縁
  */
 export type PlantedShift = { element: string; kinds: ("box" | "text")[]; side: Side; offset: number };

@@ -17,8 +17,8 @@ const OUTPUT = fileURLToPath(new URL("../../.design-diff/compare-versions/", imp
 const METHODS = ["image", "figma"] as const satisfies readonly Method[];
 const METHOD_NAMES: Record<Method, string> = { image: "画像", figma: "Figma" };
 const VERSIONS = [
-	["old", "今の版　"],
-	["new", "新しい版"],
+	["old", "旧版"],
+	["new", "新版"],
 ] as const;
 
 const { values } = parseArgs({ options: { count: { type: "string", default: "20" }, seed: { type: "string", default: "1" } } });
@@ -61,7 +61,7 @@ try {
 		}
 	});
 
-	// 今の版は自分で Chrome を起動するので、新しい版の Chrome を閉じてから 1 つずつ流す
+	// 旧版は自分で Chrome を起動するので、新版の Chrome を閉じてから 1 つずつ流す
 	const oldRun = { project: `${OUTPUT}old-project/`, origin, selector: SELECTOR, size: PAGE_SIZE, limits: LIMITS };
 	const total = cases.reduce((sum, c) => sum + (c.figma ? 2 : 1), 0);
 	let done = 0;
@@ -72,7 +72,7 @@ try {
 			const next = outcomes[method];
 			const verdict = c.verdicts[method];
 			if (!next || !verdict) continue;
-			console.error(`今の版を実行中 ${++done}/${total}: ${c.id} ${METHOD_NAMES[method]}`);
+			console.error(`旧版を実行中 ${++done}/${total}: ${c.id} ${METHOD_NAMES[method]}`);
 			const old = await runOld(oldRun, c, `${OUTPUT}design/${c.id}.png`, method);
 			const expected = truths(c.planted, method, designElements);
 			scores[method] = { old: score(old, expected, verdict), new: score(next, expected, verdict) };
@@ -118,11 +118,11 @@ for (const { id, title, scores } of results) {
 		}
 		for (const line of shortfalls(pair.new, pair.old)) {
 			newWorse.push(`${id} ${METHOD_NAMES[method]}: ${line}`);
-			console.log(`  ⚠ 新しい版が劣る（${METHOD_NAMES[method]}）: ${line}`);
+			console.log(`  ⚠ 新版が劣る（${METHOD_NAMES[method]}）: ${line}`);
 		}
 		for (const line of shortfalls(pair.old, pair.new)) {
 			oldWorse.push(`${id} ${METHOD_NAMES[method]}: ${line}`);
-			if (show) console.log(`  ・今の版が劣る（${METHOD_NAMES[method]}）: ${line}`);
+			if (show) console.log(`  ・旧版が劣る（${METHOD_NAMES[method]}）: ${line}`);
 		}
 	}
 }
@@ -134,8 +134,8 @@ for (const method of METHODS) {
 		console.log(`  ${METHOD_NAMES[method]} ${name}: 合否が正しい ${t.correct}/${t.cases} 件　見つけたずれ ${t.found}/${t.planted} 件　正解に無い報告 ${t.extra} 件`);
 	}
 }
-console.log(`  新しい版が劣るところ: ${newWorse.length} か所${newWorse.length ? `\n${newWorse.map((line) => `    ${line}`).join("\n")}` : ""}`);
-console.log(`  今の版が劣るところ: ${oldWorse.length} か所${oldWorse.length ? `\n${oldWorse.map((line) => `    ${line}`).join("\n")}` : ""}`);
+console.log(`  新版が劣るところ: ${newWorse.length} か所${newWorse.length ? `\n${newWorse.map((line) => `    ${line}`).join("\n")}` : ""}`);
+console.log(`  旧版が劣るところ: ${oldWorse.length} か所${oldWorse.length ? `\n${oldWorse.map((line) => `    ${line}`).join("\n")}` : ""}`);
 console.log(`  所要時間: ${Math.round((Date.now() - startedAt) / 1000)} 秒`);
 console.log(`結果: ${OUTPUT}results.json`);
 if (newWorse.length > 0) process.exitCode = 1;

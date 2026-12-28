@@ -23,4 +23,4 @@ jobs:
           node-version: 24
       - run: npm ci --prefix plugin
       - run: npm ci
-      - run: npm run mutation -- --since HEAD^1 --include-test-changes --time-budget 600
+      - run: npm run mutation -- --since HEAD^1 --skip-hangs --time-budget 600

@@ -21,7 +21,7 @@
 `plugin/src` か `test/**/*.ts` を変えたら、`npm run check` が通るたびに、差分の mutation testing を流す。
 
 ```sh
-npm run mutation -- --since "$(git merge-base <取り込み先> HEAD)" --include-test-changes --time-budget 60 --reporter agent
+npm run mutation -- --since "$(git merge-base <取り込み先> HEAD)" --include-test-changes --skip-hangs --time-budget 60 --reporter agent
 ```
 
 `<取り込み先>` は PR の base ブランチ（例: `origin/main`）。
@@ -33,3 +33,9 @@ npm run mutation -- --since "$(git merge-base <取り込み先> HEAD)" --include
 - どちらにも当てはまらないものは、理由を添えて報告する
 
 変異を検出するためだけに `plugin/src` を変えない。`Pending` が残ったら、もう一度流す。
+
+PR を出す前に、時間制限を付けずに流し、`Pending` が 0 件になったことを確かめる。CI は変えた行の変異しか試さないので、変えたテストが通るコードの変異は、ここで確かめる。
+
+```sh
+npm run mutation -- --since "$(git merge-base <取り込み先> HEAD)" --include-test-changes --skip-hangs --reporter agent
+```

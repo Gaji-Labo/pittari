@@ -1,5 +1,6 @@
 import { type Color, colorAt, colorDistance, SAME_COLOR_MAX_DISTANCE } from "./color.ts";
 import type { ImageElement } from "./image.ts";
+import { median } from "./median.ts";
 import type { Image, Side } from "./types.ts";
 
 export type Source = { design: Image; actual: Image; scale: number; searchRangeImagePx: number };
@@ -17,10 +18,6 @@ function colorsAcrossEdge(image: Image, vertical: boolean, edge: number, along: 
 	if (edge < 1 || edge >= depth || along < 0 || along >= length) return null;
 	const read = (position: number) => (vertical ? colorAt(image, position, along) : colorAt(image, along, position));
 	return [read(edge - 1), read(edge)];
-}
-
-function median(values: number[]): number {
-	return values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)]!;
 }
 
 export function measureBoxSide(element: ImageElement, side: Side, { design, actual, scale, searchRangeImagePx }: Source): SideResult {

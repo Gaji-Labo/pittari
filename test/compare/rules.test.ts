@@ -221,6 +221,118 @@ describe("画像から測るとき", () => {
 		assert.deepEqual(offsets(partly.filter((m) => m.kind === "text")), all(0, notMeasured, 0, 0), "文字が途中で切れた側だけを測らない");
 	});
 
+	test("グラデーションの上の文字も、位置を測れる", () => {
+		const gradient = Array.from({ length: SIZE.width }, (_, x) => ({ x, y: 0, width: 1, height: SIZE.height, color: [40 + x, 90 + x, 60 + x] as const }));
+		for (const scale of SCALES) {
+			for (const n of [0, 3]) {
+				const actual = move(BOX, n, 0);
+				const text = measureByImage(
+					[label(actual)],
+					draw(SIZE, scale, [...gradient, ...drawGappedText(BOX, WHITE)]),
+					draw(SIZE, scale, [...gradient, ...drawGappedText(actual, WHITE)]),
+					scale,
+				);
+				assert.deepEqual(offsets(text.filter((m) => m.kind === "text")), all(n, n, 0, 0), `${scale} 倍 ${n}px`);
+			}
+		}
+	});
+
+	test("余白の小さいボタンの文字を、ボタンの外側と取り違えない", () => {
+		const PADDING = { x: 6, y: 4 };
+		const button = (text: Rect) => ({
+			x: text.x - PADDING.x,
+			y: text.y - PADDING.y,
+			width: text.width + PADDING.x * 2,
+			height: text.height + PADDING.y * 2,
+			color: BLUE,
+		});
+		for (const scale of SCALES) {
+			for (const [dx, dy] of [[0, 0], [3, 0], [0, 3]] as const) {
+				const line = { x: 40, y: 40, width: 28, height: 12 };
+				const actual = move(line, dx, dy);
+				const text = measureByImage(
+					[label(actual)],
+					draw(SIZE, scale, [button(line), ...drawGappedText(line, WHITE)]),
+					draw(SIZE, scale, [button(actual), ...drawGappedText(actual, WHITE)]),
+					scale,
+				);
+				assert.deepEqual(offsets(text.filter((m) => m.kind === "text")), all(dx, dx, dy, dy), `${scale} 倍 右へ ${dx}px、下へ ${dy}px`);
+			}
+		}
+	});
+
+	test("字の画素が範囲の半分を超えても、字を背景とみなさない", () => {
+		const strokes = (x: number) =>
+			Array.from({ length: 9 }, (_, i) => [
+				{ x: x + i * 5, y: 30, width: 4, height: 12, color: [128, 128, 128] as const },
+				{ x: x + i * 5 + 1, y: 30, width: 2, height: 12, color: BLACK },
+			]).flat();
+		for (const scale of SCALES) {
+			for (const n of [0, 3]) {
+				const text = measureByImage([label({ x: 30 + n, y: 30, width: 44, height: 12 })], draw(SIZE, scale, strokes(30)), draw(SIZE, scale, strokes(30 + n)), scale);
+				assert.deepEqual(offsets(text.filter((m) => m.kind === "text")), all(n, n, 0, 0), `${scale} 倍 ${n}px`);
+			}
+		}
+	});
+
+	test("文字の範囲の 1 辺に線が掛かっていても、線の色を背景とみなさない", () => {
+		const wide = { x: 30, y: 30, width: 50, height: 12 };
+		const tall = { x: 30, y: 20, width: 12, height: 50 };
+		const cases = {
+			上: [wide, { x: wide.x - 1, y: wide.y - 1, width: wide.width + 2, height: 1 }],
+			下: [wide, { x: wide.x - 1, y: wide.y + wide.height, width: wide.width + 2, height: 1 }],
+			左: [tall, { x: tall.x - 1, y: tall.y - 1, width: 1, height: tall.height + 2 }],
+			右: [tall, { x: tall.x + tall.width, y: tall.y - 1, width: 1, height: tall.height + 2 }],
+		} satisfies Record<string, [Rect, Rect]>;
+		for (const [side, [line, rule]] of Object.entries(cases)) {
+			const image = draw(SIZE, 1, [...drawGappedText(line, BLACK), { ...rule, color: BLUE }]);
+			const text = measureByImage([label(line)], image, image, 1);
+			assert.deepEqual(offsets(text.filter((m) => m.kind === "text")), all(0, 0, 0, 0), side);
+		}
+	});
+
+	test("実装の文字と重なる位置に、デザインでは別の色の帯があっても、帯を文字の背景とみなさない", () => {
+		const line = { x: 30, y: 20, width: 50, height: 12 };
+		const shapes = (dy: number) => [...drawGappedText(move(line, 0, dy), BLACK), { x: 0, y: line.y + line.height + 2 + dy, width: SIZE.width, height: 30, color: BLUE }];
+		for (const scale of SCALES) {
+			const text = measureByImage([label(move(line, 0, 6))], draw(SIZE, scale, shapes(0)), draw(SIZE, scale, shapes(6)), scale);
+			assert.deepEqual(offsets(text.filter((m) => m.kind === "text")), all(0, 0, 6, 6), `${scale} 倍`);
+		}
+	});
+
+	test("文字と背景の色が入れ替わっていても、文字の位置を測れる", () => {
+		for (const scale of SCALES) {
+			const actual = move(BOX, 3, 0);
+			const inverted = [{ x: 0, y: 0, ...SIZE, color: BLACK }, ...drawGappedText(BOX, WHITE)];
+			const text = measureByImage([label(actual)], draw(SIZE, scale, inverted), draw(SIZE, scale, drawGappedText(actual, BLACK)), scale);
+			assert.deepEqual(offsets(text.filter((m) => m.kind === "text")), all(3, 3, 0, 0), `${scale} 倍`);
+		}
+	});
+
+	test("大きくずれて一部の字だけが重なるときも、上下を文字全体で測る", () => {
+		const letters = (dy: number) => [30, 36, 42, 48, 54].map((x) => ({ x, y: (x === 36 || x === 54 ? 22 : 20) + dy, width: 3, height: 8, color: BLACK }));
+		for (const n of [-8, 8]) {
+			const text = measureByImage([label({ x: 30, y: 30 + n, width: 27, height: 10 })], draw(SIZE, 1, letters(10)), draw(SIZE, 1, letters(10 + n)), 1);
+			assert.deepEqual(offsets(text.filter((m) => m.kind === "text")), all(0, 0, n, n), `${n}px`);
+		}
+	});
+
+	test("実装の文字の範囲のすぐ外にある線を、文字に含めない", () => {
+		const paleText = drawGappedText(BOX, [200, 200, 200]);
+		for (const scale of SCALES) {
+			const line = { x: 0, y: BOX.y + BOX.height + 1, width: SIZE.width, height: 2, color: BLACK };
+			const text = measureByImage([label(BOX)], draw(SIZE, scale, paleText), draw(SIZE, scale, [...paleText, line]), scale);
+			assert.deepEqual(offsets(text.filter((m) => m.kind === "text")), all(0, 0, 0, 0), `${scale} 倍`);
+		}
+	});
+
+	test("デザインの画像より下にある文字は、「見つからない」と報告する", () => {
+		const below = { ...BOX, y: SIZE.height + 2 };
+		const taller = { ...SIZE, height: SIZE.height + BOX.height + 4 };
+		const text = measureByImage([label(below)], draw(SIZE, 1, [{ x: 0, y: 0, ...SIZE, color: BLUE }]), draw(taller, 1, drawGappedText(below, BLACK)), 1);
+		assert.deepEqual(offsets(text.filter((m) => m.kind === "text")), all("not-found", "not-found", "not-found", "not-found"));
+	});
+
 	test("探す範囲の端を越えて続く字を、範囲の端までの字とみなさない", () => {
 		for (const scale of SCALES) {
 			const wider = { ...BOX, width: BOX.width + SEARCH_RANGE_CSS_PX + 12 };

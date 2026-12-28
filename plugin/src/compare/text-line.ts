@@ -1,5 +1,6 @@
 import type { SideResult, Source } from "./box-side.ts";
 import { type Color, colorAt, colorDistance, SAME_COLOR_MAX_DISTANCE } from "./color.ts";
+import { median } from "./median.ts";
 import type { Image, Rect, Side } from "./types.ts";
 
 /** 画像の px。right と bottom は範囲に含まない */
@@ -8,6 +9,8 @@ type Span = { start: number; end: number };
 
 // ブラウザが返す文字の範囲から、字の端がはみ出すことがある
 const GLYPH_OVERHANG_CSS_PX = 1;
+
+const SAME_BACKGROUND_MIN_SHARE = 1 / 4;
 
 function intersect(a: Bounds, b: Bounds): Bounds {
 	return {
@@ -26,14 +29,33 @@ function expand(bounds: Bounds, by: number): Bounds {
 	return { left: bounds.left - by, right: bounds.right + by, top: bounds.top - by, bottom: bounds.bottom + by };
 }
 
-function mostFrequentColor(colors: Color[]): Color {
-	const counts = new Map<string, { color: Color; count: number }>();
-	for (const color of colors) {
-		const entry = counts.get(color.join());
-		if (entry) entry.count++;
-		else counts.set(color.join(), { color, count: 1 });
+function colorsIn(image: Image, { left, right, top, bottom }: Bounds): Color[] {
+	const colors: Color[] = [];
+	for (let y = top; y < bottom; y++) {
+		for (let x = left; x < right; x++) colors.push(colorAt(image, x, y));
 	}
-	return [...counts.values()].reduce((a, b) => (b.count > a.count ? b : a), { color: [255, 255, 255], count: 0 }).color;
+	return colors;
+}
+
+function medianColor(colors: Color[]): Color {
+	return [median(colors.map((c) => c[0])), median(colors.map((c) => c[1])), median(colors.map((c) => c[2]))];
+}
+
+function colorAroundText(image: Image, area: Bounds): Color {
+	const perimeter = [
+		{ ...area, bottom: area.top + 1 },
+		{ ...area, top: area.bottom - 1 },
+		{ ...area, right: area.left + 1 },
+		{ ...area, left: area.right - 1 },
+	];
+	return medianColor(perimeter.flatMap((edge) => colorsIn(image, edge)));
+}
+
+function designBackground(design: Image, area: Bounds, actualBackground: Color): Color {
+	const colors = colorsIn(design, area);
+	const same = colors.filter((color) => colorDistance(color, actualBackground) <= SAME_COLOR_MAX_DISTANCE);
+	const isRecolored = same.length < colors.length * SAME_BACKGROUND_MIN_SHARE;
+	return isRecolored ? colorAroundText(design, area) : actualBackground;
 }
 
 class ContrastToBackground {
@@ -42,15 +64,10 @@ class ContrastToBackground {
 	readonly #values: Float64Array;
 	readonly #width: number;
 
-	constructor(image: Image, area: Bounds) {
+	constructor(image: Image, area: Bounds, background: Color) {
 		this.area = area;
 		this.#width = Math.max(0, area.right - area.left);
-		const colors: Color[] = [];
-		for (let y = area.top; y < area.bottom; y++) {
-			for (let x = area.left; x < area.right; x++) colors.push(colorAt(image, x, y));
-		}
-		const background = mostFrequentColor(colors);
-		this.#values = Float64Array.from(colors, (color) => colorDistance(color, background));
+		this.#values = Float64Array.from(colorsIn(image, area), (color) => colorDistance(color, background));
 		this.max = this.#values.reduce((a, b) => Math.max(a, b), 0);
 	}
 
@@ -113,13 +130,16 @@ export function measureTextLine(line: Rect, clip: Rect | null, { design, actual,
 		top: Math.round(clip.y * scale),
 		bottom: Math.round((clip.y + clip.height) * scale),
 	};
-	const actualInk = new ContrastToBackground(actual, intersect(shown ? intersect(lineBounds, shown) : lineBounds, imageBounds(actual)));
+	const actualArea = intersect(shown ? intersect(lineBounds, shown) : lineBounds, imageBounds(actual));
+	const actualBackground = colorAroundText(actual, actualArea);
+	const actualInk = new ContrastToBackground(actual, actualArea, actualBackground);
 	if (actualInk.max <= SAME_COLOR_MAX_DISTANCE) return everySide({ status: "unmeasurable" });
 	const columns = inkSpans(actualInk, actualInk.max / 2, actualInk.area, "column");
 	const rows = inkSpans(actualInk, actualInk.max / 2, actualInk.area, "row");
 	const text: Bounds = { left: columns[0]!.start, right: columns.at(-1)!.end, top: rows[0]!.start, bottom: rows.at(-1)!.end };
 
-	const designInk = new ContrastToBackground(design, intersect(expand(text, searchRangeImagePx + 1), imageBounds(design)));
+	const designArea = intersect(expand(text, searchRangeImagePx + 1), imageBounds(design));
+	const designInk = new ContrastToBackground(design, designArea, designBackground(design, intersect(actualArea, imageBounds(design)), actualBackground));
 	if (designInk.max <= SAME_COLOR_MAX_DISTANCE) return everySide({ status: "not-found" });
 	const threshold = Math.min(designInk.max, actualInk.max) / 2;
 
@@ -128,15 +148,13 @@ export function measureTextLine(line: Rect, clip: Rect | null, { design, actual,
 	const maxRowGap = largestGap(rows) + scale;
 	const pickColumns = (within: Bounds) =>
 		mostOverlapping(joinSpans(inkSpans(designInk, threshold, within, "column"), maxColumnGap), { start: text.left, end: text.right });
-	const roughColumns = pickColumns(designInk.area);
-	const foundRows =
-		roughColumns &&
-		mostOverlapping(joinSpans(inkSpans(designInk, threshold, { ...designInk.area, left: roughColumns.start, right: roughColumns.end }, "row"), maxRowGap), {
-			start: text.top,
-			end: text.bottom,
-		});
-	const foundColumns = foundRows && pickColumns({ ...designInk.area, top: foundRows.start, bottom: foundRows.end });
-	if (!foundColumns) return everySide({ status: "not-found" });
+	const pickRows = ({ start, end }: Span) =>
+		mostOverlapping(joinSpans(inkSpans(designInk, threshold, { ...designArea, left: start, right: end }, "row"), maxRowGap), { start: text.top, end: text.bottom });
+	const roughColumns = pickColumns(intersect(designArea, { ...designArea, top: text.top, bottom: text.bottom }));
+	const roughRows = roughColumns && pickRows(roughColumns);
+	const foundColumns = roughRows && pickColumns({ ...designArea, top: roughRows.start, bottom: roughRows.end });
+	const foundRows = foundColumns && pickRows(foundColumns);
+	if (!foundRows) return everySide({ status: "not-found" });
 
 	const found: Bounds = { left: foundColumns.start, right: foundColumns.end, top: foundRows.start, bottom: foundRows.end };
 	const compare = (side: Side): SideResult => {

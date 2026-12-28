@@ -18,24 +18,23 @@
 
 ## 変更後の確認
 
-`plugin/src` か `test/**/*.ts` を変えたら、`npm run check` が通るたびに、差分の mutation testing を流す。
+`plugin/src` か `test/**/*.ts` を変えたら、PR を出す前に 1 回、変えた行を対象に mutation testing を流す。変更のたびには流さない。
 
 ```sh
-npm run mutation -- --since "$(git merge-base <取り込み先> HEAD)" --include-test-changes --skip-hangs --time-budget 60 --reporter agent
+npm run mutation -- --since "$(git merge-base <取り込み先> HEAD)" --skip-hangs --reporter agent
 ```
 
 `<取り込み先>` は PR の base ブランチ（例: `origin/main`）。
 
-`gaps` に出た変異は、コミットする前に次のどれかで片付ける。
+既存のテストを消したか書き換えたときは、上のコマンドの対象を次のように広げる。テストが弱くなったことは、変えた行を対象にするだけでは見つからないことがある。
+
+- テストの一部を変えたとき: `--include-test-changes` を足す
+- テストファイルごと消したとき: `--since` を外し、そのテストが確かめていたファイルを `--include <ファイル>` で指定する
+
+`gaps` に出た変異は、PR を出す前に次のどれかで片付ける。対象を広げたときは、今回の変更より前から検出できなかった変異は片付けなくてよい。
 
 - 振る舞いを確かめるテストを足す
 - どんな入力でも結果が変わらない変異は、`npx mutator accept <key> --reason "<理由>"` で記録し、`mutator.accepted.json` をコミットする
 - どちらにも当てはまらないものは、理由を添えて報告する
 
-変異を検出するためだけに `plugin/src` を変えない。`Pending` が残ったら、もう一度流す。
-
-PR を出す前に、時間制限を付けずに流し、`Pending` が 0 件になったことを確かめる。CI は変えた行の変異しか試さないので、変えたテストが通るコードの変異は、ここで確かめる。
-
-```sh
-npm run mutation -- --since "$(git merge-base <取り込み先> HEAD)" --include-test-changes --skip-hangs --reporter agent
-```
+変異を検出するためだけに `plugin/src` を変えない。
